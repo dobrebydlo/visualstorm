@@ -69,7 +69,7 @@ The small [VisualStorm extension](extension/src) looks for a compose file in `.d
 | What it sets up | When |
 | --- | --- |
 | Formatting with Pint | The project has `vendor/bin/pint` |
-| PHPStan on save | It has `vendor/bin/phpstan` and a `phpstan.neon` |
+| PHPStan on save, with [Larastan](#larastan) if it is installed | It has `vendor/bin/phpstan` and a `phpstan.neon` or Larastan |
 | The Laravel extension | It has `artisan` |
 | A terminal inside each container, in the list next to the **+** of the terminal | Always |
 | Tasks for Pint, PHPStan, tests and npm scripts, `Ctrl+Shift+A` > **Run Task** | There is no `.vscode/tasks.json` yet |
@@ -77,6 +77,16 @@ The small [VisualStorm extension](extension/src) looks for a compose file in `.d
 The result is in `.vscode/settings.json` and `.vscode/tasks.json` of the project. They are hidden from git on your computer only, through `.git/info/exclude`.
 
 **A container was renamed, or Pint was added later:** run `Ctrl+Shift+A` > **VisualStorm: Set Up Project for Docker** again. Delete `.vscode/tasks.json` first if you want new tasks.
+
+### Larastan
+
+Larastan is an extension of PHPStan, not a separate program. If it is in `vendor`, the setup makes sure that PHPStan uses it:
+
+- **`phpstan.neon` already connects it**, or the project has `phpstan/extension-installer`: the project's own settings are used.
+- **It is installed but not connected:** the setup creates `.vscode/phpstan.neon`, which connects Larastan and then your `phpstan.neon`. The editor may then show other errors than your CI. To make them the same, connect Larastan in `phpstan.neon` and run the setup again.
+- **There is no `phpstan.neon`:** the same file with level 5 for `app` and `src`.
+
+Larastan was installed after the project was set up: run the setup again.
 
 **Several repositories in one window:** copy `workspaces/laravel-angular.code-workspace`, change it as described at the top of the file and open it with **File > Open Workspace from File**.
 

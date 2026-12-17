@@ -67,6 +67,47 @@ async function findContainers(root) {
     return found.sort((a, b) => isWorker(a.service) - isWorker(b.service) || a.name.localeCompare(b.name));
 }
 
+const LARASTAN = ['vendor/larastan/larastan', 'vendor/nunomaduro/larastan'];
+const PHPSTAN_CONFIGS = ['phpstan.neon', 'phpstan.neon.dist', 'phpstan.dist.neon'];
+const LOCAL_PHPSTAN = '.vscode/phpstan.neon';
+
+// Whether a PHPStan config connects Larastan, itself or through the files it includes.
+function connectsLarastan(root, file, seen = new Set()) {
+    if (seen.has(file) || !fs.existsSync(file)) return false;
+    seen.add(file);
+    const text = fs.readFileSync(file, 'utf8').replace(/(^|\s)#.*$/gm, '$1');
+    for (const [name] of text.matchAll(/[^\s'"[\],]+\.neon(?:\.dist)?(?=$|[\s'"\],])/gm)) {
+        if (/larastan/i.test(name)) return true;
+        const included = name.replace(/%(?:currentWorkingDirectory|rootDir)%/g, root);
+        if (connectsLarastan(root, path.resolve(path.dirname(file), included), seen)) return true;
+    }
+    return false;
+}
+
+// Which config PHPStan should use. If Larastan is installed but not connected, the config is a local one
+// that connects it: "content" is its text. Connecting Larastan twice is an error in PHPStan.
+function phpstanConfig(root) {
+    if (!exists(root, 'vendor/bin/phpstan')) return undefined;
+    const own = PHPSTAN_CONFIGS.find((name) => exists(root, name));
+    const larastan = LARASTAN.find((name) => exists(root, name, 'extension.neon'));
+    if (!larastan) return own && { file: own, larastan: false };
+    // This package connects all installed extensions by itself.
+    const automatic = exists(root, 'vendor/phpstan/extension-installer');
+    if (own && (automatic || connectsLarastan(root, path.join(root, own)))) return { file: own, larastan: true };
+
+    const lines = ['# Created by VisualStorm for the editor: connects Larastan. Not in git.'];
+    const includes = [];
+    if (!automatic) includes.push(`../${larastan}/extension.neon`);
+    if (own) includes.push(`../${own}`); // the later file wins
+    if (includes.length) lines.push('includes:', ...includes.map((name) => `    - ${name}`));
+    if (!own) {
+        const paths = ['app', 'src'].filter((name) => exists(root, name));
+        if (!paths.length) return undefined;
+        lines.push('parameters:', '    level: 5', '    paths:', ...paths.map((name) => `        - ../${name}`));
+    }
+    return { file: LOCAL_PHPSTAN, larastan: true, content: lines.join('\n') + '\n' };
+}
+
 // VS Code settings for the chosen containers. Either of them may be missing.
 function buildSettings(root, php, node) {
     const settings = { 'editor.formatOnSave': false };
@@ -80,11 +121,11 @@ function buildSettings(root, php, node) {
             settings['Laravel.phpEnvironment'] = 'docker';
             settings['Laravel.phpCommand'] = ['docker', 'exec', '-w', php.path, php.name, 'php'];
         }
-        const config = ['phpstan.neon', 'phpstan.neon.dist', 'phpstan.dist.neon'].find((name) => exists(root, name));
-        if (exists(root, 'vendor/bin/phpstan') && config) {
+        const config = phpstanConfig(root);
+        if (config) {
             settings['phpstan.dockerContainerName'] = php.name;
             settings['phpstan.rootDir'] = '${workspaceFolder}';
-            settings['phpstan.configFile'] = '${workspaceFolder}/' + config;
+            settings['phpstan.configFile'] = '${workspaceFolder}/' + config.file;
             settings['phpstan.binPath'] = '${workspaceFolder}/vendor/bin/phpstan';
             settings['phpstan.paths'] = { '${workspaceFolder}': php.path };
             settings['phpstan.memoryLimit'] = '2G';
@@ -121,7 +162,9 @@ function buildTasks(root, php, node) {
             tasks.push({ label: 'pint (changed files)', type: 'process', command: 'bash', args: ['-c', script, php.path, php.name], problemMatcher: [] });
         }
         if (exists(root, 'vendor/bin/phpstan')) {
-            tasks.push({ label: 'phpstan', ...inside(php, 'vendor/bin/phpstan', 'analyse', '--memory-limit=2G') });
+            const config = phpstanConfig(root);
+            const options = config && config.content ? ['-c', config.file] : [];
+            tasks.push({ label: 'phpstan', ...inside(php, 'vendor/bin/phpstan', 'analyse', ...options, '--memory-limit=2G') });
         }
         if (exists(root, 'artisan')) {
             tasks.push({ label: 'tests', ...inside(php, 'php', 'artisan', 'test'), group: 'test' });
@@ -163,4 +206,4 @@ async function hideFromGit(root, files) {
     fs.appendFileSync(exclude, (before && !before.endsWith('\n') ? '\n' : '') + '# VisualStorm: local VS Code settings\n' + lines.join('\n') + '\n');
 }
 
-module.exports = { findCompose, isCandidate, pathInContainer, findContainers, buildSettings, buildTasks, isTracked, hideFromGit };
+module.exports = { LOCAL_PHPSTAN, phpstanConfig, findCompose, isCandidate, pathInContainer, findContainers, buildSettings, buildTasks, isTracked, hideFromGit };

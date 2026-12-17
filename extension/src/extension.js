@@ -71,7 +71,13 @@ async function setUp(context, root) {
             '.vscode/settings.json is committed to this repository, so the change will be visible in git.', { modal: true }, proceed);
         if (answer !== proceed) return false;
     }
-    await project.hideFromGit(root, ['.vscode/settings.json', '.vscode/tasks.json']);
+    await project.hideFromGit(root, ['.vscode/settings.json', '.vscode/tasks.json', project.LOCAL_PHPSTAN]);
+
+    const phpstan = php && project.phpstanConfig(root);
+    if (phpstan && phpstan.content) {
+        fs.mkdirSync(path.join(root, '.vscode'), { recursive: true });
+        fs.writeFileSync(path.join(root, phpstan.file), phpstan.content);
+    }
 
     const config = vscode.workspace.getConfiguration();
     const skipped = [];
@@ -94,9 +100,11 @@ async function setUp(context, root) {
     await context.workspaceState.update(DONE, true);
 
     const parts = [php && `PHP in ${php.name} (${php.path})`, node && `Node in ${node.name} (${node.path})`].filter(Boolean);
+    const larastan = phpstan && phpstan.larastan
+        ? ` PHPStan runs with Larastan${phpstan.content ? ', connected for the editor only' : ''}.` : '';
     const missing = skipped.length ? ` Skipped, extension not installed: ${skipped.join(', ')}.` : '';
     const reload = 'Reload window';
-    vscode.window.showInformationMessage(`Project set up: ${parts.join(', ')}.${missing}`, reload).then((answer) => {
+    vscode.window.showInformationMessage(`Project set up: ${parts.join(', ')}.${larastan}${missing}`, reload).then((answer) => {
         if (answer === reload) vscode.commands.executeCommand('workbench.action.reloadWindow');
     });
     return true;
