@@ -19,12 +19,12 @@ flowchart LR
 Usually no options are needed:
 
 - **Windows:** VS Code and the installer use the proxy from the Windows settings.
-- **WSL:** the installer takes the address from `https_proxy` of the terminal it runs in. Check it with `echo $https_proxy`.
+- **WSL:** the installer takes the address from `HTTPS_PROXY` or `HTTP_PROXY` of the terminal it runs in, upper or lower case. Check with `env | grep -i proxy`.
 - **`http.proxy` already set in VS Code** is kept.
 
 The installer prints the addresses it has found and remembers them for updates. An address with a password is not used: Px and Cntlm make it unnecessary.
 
-If `https_proxy` is empty in Ubuntu, pass the address of Cntlm. 3128 is its default port, yours is in the `Listen` line of `/etc/cntlm.conf`:
+If there are no such variables in Ubuntu, pass the address of Cntlm. 3128 is its default port, yours is in the `Listen` line of `/etc/cntlm.conf`:
 
 ```bash
 scripts/install.sh --wsl-proxy http://127.0.0.1:3128

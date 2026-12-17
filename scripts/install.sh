@@ -23,7 +23,7 @@ The options are remembered, so an update needs none. An option given again repla
   --ghe-url   address of your company on GHE.com, such as https://octocorp.ghe.com;
               only for Copilot accounts that live there, accounts on github.com do not need it
   --proxy     proxy for VS Code and for the downloads of this script, such as http://127.0.0.1:3128
-  --wsl-proxy Windows only: proxy inside WSL; taken from https_proxy if not given
+  --wsl-proxy Windows only: proxy inside WSL; taken from HTTPS_PROXY or HTTP_PROXY if not given
   --optional  also install the extensions marked optional
   --dry-run   show the actions without changing anything
   --export    copy the current VS Code settings to export to compare them with the repository
@@ -141,14 +141,14 @@ fi
 # VS Code in Windows uses the system proxy by itself, extensions in WSL do not.
 # If this terminal goes through a proxy, they should too.
 if [ "$use_saved" = 1 ] && [ "$os" = wsl ] && [ "$export_mode" = 0 ] && [ -z "$wsl_proxy" ]; then
-    old="${https_proxy:-${HTTPS_PROXY:-${http_proxy:-}}}"
+    old="${https_proxy:-${HTTPS_PROXY:-${http_proxy:-${HTTP_PROXY:-}}}}"
     if [ -z "$old" ] || [ "${old%/}" = "${proxy%/}" ]; then
         : # no proxy, or --proxy covers both sides
     elif grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$' <<<"$old"; then
         wsl_proxy="$old"
-        say "proxy for WSL taken from https_proxy: $wsl_proxy"
+        say "proxy for WSL taken from the environment: $wsl_proxy"
     else
-        say "https_proxy was not used: it contains a password or has an unsupported format"
+        say "the proxy from the environment was not used: it contains a password or has an unsupported format"
     fi
 fi
 
