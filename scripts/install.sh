@@ -4,6 +4,10 @@
 # install.ps1 then calls this script back with --wsl-part to install the extensions that run next to the code.
 set -euo pipefail
 export NODE_NO_WARNINGS=1 # the code command prints warnings that only its developers need
+# The code command knows only the authorities built into it. This adds the ones the system trusts.
+if [ -z "${NODE_EXTRA_CA_CERTS:-}" ] && [ -f /etc/ssl/certs/ca-certificates.crt ]; then
+    export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+fi
 
 # For this version and newer every extension has a suitable release, VS Code picks it by itself.
 MIN_VERSION="1.89.0"

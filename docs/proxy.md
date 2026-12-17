@@ -78,4 +78,10 @@ Use `127.0.0.1`, not `localhost`: with WSL 2 the name may lead to the other prox
    ```
 
    Do not turn off `http.proxyStrictSSL`: without the check anyone on the way can replace what you download.
-3. PHPantom downloads its server from `github.com`. If that is blocked, see [features.md](features.md#php-what-phpantom-does).
+3. `self signed certificate in certificate chain` while installing extensions is the same replacement of certificates: the `code` command has its own list of authorities. The installer gives it the ones that Windows and Ubuntu trust. If you run `code --install-extension` in Ubuntu yourself, do the same:
+
+   ```bash
+   export NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt
+   ```
+
+4. PHPantom downloads its server from `github.com`. If that is blocked, see [features.md](features.md#php-what-phpantom-does).

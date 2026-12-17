@@ -364,7 +364,29 @@ Say "VS Code: $codeCmd$(if ($code) { ", version $($code.Version)" })"
 Install-Text (Get-Settings) (Join-Path $userDir 'settings.json')
 Install-Text (Get-Config 'keybindings.json') (Join-Path $userDir 'keybindings.json')
 
+# The code command knows only the authorities built into it, not the ones of your company.
+# This gives it the roots that Windows trusts, for the time of this script.
+function New-RootsFile {
+    $path = Join-Path $env:TEMP "visualstorm-roots-$PID.pem"
+    $blocked = @(Get-ChildItem Cert:\LocalMachine\Disallowed, Cert:\CurrentUser\Disallowed -ErrorAction SilentlyContinue | ForEach-Object { $_.Thumbprint })
+    $roots = Get-ChildItem Cert:\LocalMachine\Root, Cert:\CurrentUser\Root -ErrorAction SilentlyContinue |
+        Where-Object { $blocked -notcontains $_.Thumbprint -and $_.NotAfter -gt (Get-Date) } |
+        Sort-Object Thumbprint -Unique
+    $text = foreach ($root in $roots) {
+        '-----BEGIN CERTIFICATE-----'
+        [Convert]::ToBase64String($root.RawData, 'InsertLineBreaks').Replace("`r", '')
+        '-----END CERTIFICATE-----'
+    }
+    [IO.File]::WriteAllText($path, ($text -join "`n") + "`n")
+    return $path
+}
+
 # 3. Extensions in Windows
+$rootsFile = ''
+if (-not $DryRun -and -not $env:NODE_EXTRA_CA_CERTS) {
+    $rootsFile = New-RootsFile
+    $env:NODE_EXTRA_CA_CERTS = $rootsFile
+}
 $failed = @()
 foreach ($id in Get-ExtensionIds 'windows', 'ui') {
     Step "Extension $id" {
@@ -376,6 +398,11 @@ foreach ($id in Get-ExtensionIds 'windows', 'ui') {
         }
         if ($LASTEXITCODE -ne 0) { $script:failed += $id }
     }
+}
+
+if ($rootsFile) {
+    Remove-Item -LiteralPath $rootsFile -ErrorAction SilentlyContinue
+    Remove-Item Env:NODE_EXTRA_CA_CERTS
 }
 
 # 4. Extensions in WSL
