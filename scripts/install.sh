@@ -3,6 +3,7 @@
 # Inside WSL it starts install.ps1: the editor itself and its settings live in Windows.
 # install.ps1 then calls this script back with --wsl-part to install the extensions that run next to the code.
 set -euo pipefail
+export NODE_NO_WARNINGS=1 # the code command prints warnings that only its developers need
 
 # For this version and newer every extension has a suitable release, VS Code picks it by itself.
 MIN_VERSION="1.89.0"
@@ -200,6 +201,72 @@ fi
 
 [ "$manual" = 0 ] || [ "$os" = wsl ] || die "--manual makes sense only in WSL"
 
+# Runs install.ps1 with the given arguments.
+# For Windows the Linux folder is a network path, and unsigned scripts from the network are often forbidden.
+# So the script runs from a copy on the Windows disk and reads everything else from the repository.
+run_powershell_part() {
+    local powershell temp copy status=0
+    powershell="$(find_powershell)"
+    [ -x "$powershell" ] || die "powershell.exe was not found, run install.ps1 in Windows"
+    # shellcheck disable=SC2016 # the variable is for PowerShell
+    temp="$(cd /mnt/c && "$powershell" -NoProfile -Command '[Console]::Write($env:TEMP)' </dev/null)"
+    [ -n "$temp" ] || die "the Windows temporary folder was not found"
+    copy="$(wslpath -u "$temp")/visualstorm-install-$$.ps1"
+    cp "$here/install.ps1" "$copy"
+    # Windows programs complain about a Linux working directory.
+    (cd /mnt/c && "$powershell" -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$copy")" \
+        -Repo "$(wslpath -w "$here/..")" "$@") || status=$?
+    rm -f "$copy"
+    return "$status"
+}
+
+# The exit code of wget: 5 means that the certificate was not verified. Any other answer does not matter here.
+certificate_ok() {
+    local address="${wsl_proxy:-$proxy}" status=0
+    [ -z "$address" ] || local -x https_proxy="$address"
+    wget -q --spider --tries=1 --timeout=20 "$@" https://update.code.visualstudio.com/ || status=$?
+    [ "$status" != 5 ]
+}
+
+# A company proxy may replace certificates with its own. Windows trusts them, Ubuntu does not know them,
+# and then VS Code cannot download its server. This copies the missing authorities from Windows.
+trust_windows_authorities() {
+    command -v wget >/dev/null || { say "wget is missing in WSL, VS Code needs it to download its server"; return 0; }
+    certificate_ok && return 0
+    say "WSL does not trust the certificate of update.code.visualstudio.com, probably the company proxy replaces it"
+
+    local folder file answer="" store=/usr/local/share/ca-certificates
+    folder="$(mktemp -d)"
+    run_powershell_part -CaFolder "$(wslpath -w "$folder")" ${proxy:+-Proxy "$proxy"} ||
+        die "the company certificate could not be taken from Windows, see docs/proxy.md"
+    cat /etc/ssl/certs/ca-certificates.crt "$folder"/visualstorm-ca-*.crt >"$folder/all.pem"
+    certificate_ok --ca-certificate="$folder/all.pem" ||
+        die "the certificates that Windows trusts do not help. Ask your administrator for the certificate of the proxy, see docs/proxy.md"
+
+    say "Windows trusts these authorities, and with them the check passes:"
+    for file in "$folder"/visualstorm-ca-*.crt; do
+        openssl x509 -in "$file" -noout -subject -fingerprint -sha256 | sed 's/^/      /'
+    done
+    if [ "$dry_run" = 1 ]; then
+        say "the installation will offer to add them to Ubuntu"
+        rm -rf "$folder"
+        return 0
+    fi
+    if { : </dev/tty; } 2>/dev/null; then
+        printf 'Add them to the trusted certificates of this Ubuntu? sudo will ask for your password. [y/N] '
+        read -r answer </dev/tty || answer=""
+    fi
+    case "$answer" in
+        y | Y | yes) ;;
+        *) die "not added. To do it yourself: sudo cp $folder/visualstorm-ca-*.crt $store/ && sudo update-ca-certificates" ;;
+    esac
+    if ! { sudo mkdir -p "$store" && sudo cp "$folder"/visualstorm-ca-*.crt "$store/" && sudo update-ca-certificates; }; then
+        die "the certificates were not added, they are in $folder"
+    fi
+    rm -rf "$folder"
+    certificate_ok || die "the certificates were added, but the check still fails"
+}
+
 if [ "$os" = wsl ] && [ "$wsl_part" = 0 ] && [ "$manual" = 0 ]; then
     # Company policy has priority over -ExecutionPolicy. This shows the policy that is really in effect.
     policy="$(cd /mnt/c && "$(find_powershell)" -NoProfile -ExecutionPolicy Bypass -Command Get-ExecutionPolicy </dev/null | tr -d '\r')" || policy=""
@@ -211,8 +278,7 @@ if [ "$os" = wsl ] && [ "$wsl_part" = 0 ] && [ "$manual" = 0 ]; then
 fi
 
 if [ "$os" = wsl ] && [ "$wsl_part" = 0 ] && [ "$manual" = 0 ]; then
-    powershell="$(find_powershell)"
-    [ -x "$powershell" ] || die "powershell.exe was not found, run install.ps1 in Windows"
+    [ "$export_mode" = 1 ] || trust_windows_authorities
     set -- -Ai "$ai"
     [ -z "$mode" ] || set -- "$@" -Mode "$mode"
     [ -z "$ghe_url" ] || set -- "$@" -GheUrl "$ghe_url"
@@ -221,19 +287,8 @@ if [ "$os" = wsl ] && [ "$wsl_part" = 0 ] && [ "$manual" = 0 ]; then
     [ "$optional" = 0 ] || set -- "$@" -Optional
     [ "$dry_run" = 0 ] || set -- "$@" -DryRun
     [ "$export_mode" = 0 ] || set -- "$@" -Export
-    cd /mnt/c # Windows programs complain about a Linux working directory
-
-    # For Windows the Linux folder is a network path, and unsigned scripts from the network are often forbidden.
-    # So the script runs from a copy on the Windows disk and reads everything else from the repository.
-    # shellcheck disable=SC2016 # the variable is for PowerShell
-    temp="$("$powershell" -NoProfile -Command '[Console]::Write($env:TEMP)' </dev/null)"
-    [ -n "$temp" ] || die "the Windows temporary folder was not found"
-    copy="$(wslpath -u "$temp")/visualstorm-install-$$.ps1"
-    trap 'rm -f "$copy"' EXIT
-    cp "$here/install.ps1" "$copy"
     status=0
-    "$powershell" -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$copy")" \
-        -Repo "$(wslpath -w "$here/..")" "$@" || status=$?
+    run_powershell_part "$@" || status=$?
     [ "$status" = 0 ] || say "if Windows blocked the script, run this command again with --manual"
     exit "$status"
 fi

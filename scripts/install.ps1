@@ -19,6 +19,8 @@
     Proxy for VS Code and for the downloads of this script, such as http://127.0.0.1:3128.
 .PARAMETER WslProxy
     Proxy inside WSL, if its address differs from -Proxy.
+.PARAMETER CaFolder
+    Only save the certificate authorities that sign the VS Code site for this computer to this folder. Used by install.sh.
 .PARAMETER Repo
     Folder of the repository, if this script runs from a copy. Used by install.sh.
 .PARAMETER Optional
@@ -39,6 +41,7 @@ param(
     [string]$GheUrl,
     [string]$Proxy,
     [string]$WslProxy,
+    [string]$CaFolder,
     [string]$Repo,
     [switch]$Optional,
     [switch]$DryRun,
@@ -48,6 +51,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+$env:NODE_NO_WARNINGS = '1' # the code command prints warnings that only its developers need
 # For this version and newer every extension has a suitable release, VS Code picks it by itself.
 $MinVersion = [version]'1.89.0'
 
@@ -299,6 +303,36 @@ if ($Export) {
         Step "Copying $from to $exportDir" { Copy-Item -LiteralPath $from -Destination (Join-Path $exportDir $name) -Force }
     }
     Say 'Move what you want to keep into config by hand'
+    return
+}
+
+# Saves the authorities from the certificate chain of the VS Code site, each to its own file.
+# Behind a proxy that inspects traffic these are the company's authorities. Only a chain that Windows trusts is saved.
+function Export-Authorities([string]$Folder) {
+    $request = [Net.WebRequest]::Create('https://update.code.visualstudio.com/')
+    $request.Method = 'HEAD'
+    $request.Timeout = 15000
+    if ($env:HTTPS_PROXY) { $request.Proxy = New-Object Net.WebProxy $env:HTTPS_PROXY }
+    try { $request.GetResponse().Close() } catch { Write-Verbose "$_" } # an error page has a certificate too
+    $raw = $request.ServicePoint.Certificate
+    if (-not $raw) { throw 'The certificate of update.code.visualstudio.com was not received' }
+    $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
+    $chain.ChainPolicy.RevocationMode = 'NoCheck'
+    if (-not $chain.Build((New-Object Security.Cryptography.X509Certificates.X509Certificate2 $raw))) {
+        throw 'Windows does not trust the certificate of update.code.visualstudio.com either'
+    }
+    $number = 0
+    foreach ($element in @($chain.ChainElements | Select-Object -Skip 1)) {
+        $number++
+        $body = [Convert]::ToBase64String($element.Certificate.RawData, 'InsertLineBreaks').Replace("`r", '')
+        $text = "-----BEGIN CERTIFICATE-----`n$body`n-----END CERTIFICATE-----`n"
+        [IO.File]::WriteAllText((Join-Path $Folder "visualstorm-ca-$number.crt"), $text)
+    }
+}
+
+if ($CaFolder) {
+    Set-DownloadProxy
+    Export-Authorities $CaFolder
     return
 }
 

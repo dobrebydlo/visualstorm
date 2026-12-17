@@ -69,5 +69,13 @@ Use `127.0.0.1`, not `localhost`: with WSL 2 the name may lead to the other prox
    curl.exe -x http://127.0.0.1:3128 -I https://github.com
    ```
 
-2. A certificate error means that the proxy replaces certificates. Add the corporate certificate to Ubuntu: put the `.crt` file in `/usr/local/share/ca-certificates` and run `sudo update-ca-certificates`. Do not turn off `http.proxyStrictSSL`.
+2. A certificate error in WSL means that the proxy replaces certificates with its own. Windows trusts them, Ubuntu does not know them. The installer notices this, takes the missing authorities from Windows, shows their names and asks whether to add them to Ubuntu. Nothing is downloaded with `apt`.
+
+   To do it by hand, put the certificate of your company's authority (a `.crt` file in text form, it starts with `-----BEGIN CERTIFICATE-----`) in `/usr/local/share/ca-certificates` and run:
+
+   ```bash
+   sudo update-ca-certificates
+   ```
+
+   Do not turn off `http.proxyStrictSSL`: without the check anyone on the way can replace what you download.
 3. PHPantom downloads its server from `github.com`. If that is blocked, see [features.md](features.md#php-what-phpantom-does).
