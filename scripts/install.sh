@@ -228,6 +228,16 @@ certificate_ok() {
     [ "$status" != 5 ]
 }
 
+# Prints the certificates that update.code.visualstudio.com, or the proxy in its place, sends to WSL.
+received_chain() {
+    local address="${wsl_proxy:-${proxy:-${https_proxy:-${HTTPS_PROXY:-}}}}" site=update.code.visualstudio.com
+    address="${address#*://}"
+    address="${address##*@}"
+    address="${address%%/*}"
+    openssl s_client ${address:+-proxy "$address"} -connect "$site:443" -servername "$site" -showcerts </dev/null 2>/dev/null |
+        sed -n '/-----BEGIN CERTIFICATE-----/,/-----END CERTIFICATE-----/p'
+}
+
 # A company proxy may replace certificates with its own. Windows trusts them, Ubuntu does not know them,
 # and then VS Code cannot download its server. This copies the missing authorities from Windows.
 trust_windows_authorities() {
@@ -237,8 +247,10 @@ trust_windows_authorities() {
 
     local folder file answer="" store=/usr/local/share/ca-certificates
     folder="$(mktemp -d)"
-    run_powershell_part -CaFolder "$(wslpath -w "$folder")" ${proxy:+-Proxy "$proxy"} ||
-        die "the company certificate could not be taken from Windows, see docs/proxy.md"
+    received_chain >"$folder/chain.pem" || true
+    [ -s "$folder/chain.pem" ] || die "the certificate could not be received for checking, see docs/proxy.md"
+    run_powershell_part -CaFolder "$(wslpath -w "$folder")" ||
+        die "Windows did not confirm the certificate, the details are above. See docs/proxy.md"
     cat /etc/ssl/certs/ca-certificates.crt "$folder"/visualstorm-ca-*.crt >"$folder/all.pem"
     certificate_ok --ca-certificate="$folder/all.pem" ||
         die "the certificates that Windows trusts do not help. Ask your administrator for the certificate of the proxy, see docs/proxy.md"

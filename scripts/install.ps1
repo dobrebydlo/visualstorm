@@ -20,7 +20,8 @@
 .PARAMETER WslProxy
     Proxy inside WSL, if its address differs from -Proxy.
 .PARAMETER CaFolder
-    Only save the certificate authorities that sign the VS Code site for this computer to this folder. Used by install.sh.
+    Only check whether Windows trusts the certificates from the file chain.pem in this folder,
+    and save their authorities there. Used by install.sh.
 .PARAMETER Repo
     Folder of the repository, if this script runs from a copy. Used by install.sh.
 .PARAMETER Optional
@@ -306,20 +307,30 @@ if ($Export) {
     return
 }
 
-# Saves the authorities from the certificate chain of the VS Code site, each to its own file.
-# Behind a proxy that inspects traffic these are the company's authorities. Only a chain that Windows trusts is saved.
+# Reads chain.pem: the certificate of a site, then the intermediate ones the site or the proxy has sent.
+# If Windows trusts the site, saves every authority up to the root, each to its own file.
 function Export-Authorities([string]$Folder) {
-    $request = [Net.WebRequest]::Create('https://update.code.visualstudio.com/')
-    $request.Method = 'HEAD'
-    $request.Timeout = 15000
-    if ($env:HTTPS_PROXY) { $request.Proxy = New-Object Net.WebProxy $env:HTTPS_PROXY }
-    try { $request.GetResponse().Close() } catch { Write-Verbose "$_" } # an error page has a certificate too
-    $raw = $request.ServicePoint.Certificate
-    if (-not $raw) { throw 'The certificate of update.code.visualstudio.com was not received' }
+    $pem = [IO.File]::ReadAllText((Join-Path $Folder 'chain.pem'))
+    $pattern = '-----BEGIN CERTIFICATE-----([^-]+)-----END CERTIFICATE-----'
+    $certificates = @(foreach ($match in [regex]::Matches($pem, $pattern)) {
+        New-Object Security.Cryptography.X509Certificates.X509Certificate2 @(, [Convert]::FromBase64String($match.Groups[1].Value))
+    })
+    if (-not $certificates) { throw 'chain.pem has no certificates' }
+
     $chain = New-Object Security.Cryptography.X509Certificates.X509Chain
     $chain.ChainPolicy.RevocationMode = 'NoCheck'
-    if (-not $chain.Build((New-Object Security.Cryptography.X509Certificates.X509Certificate2 $raw))) {
-        throw 'Windows does not trust the certificate of update.code.visualstudio.com either'
+    # Intermediate certificates are usually not in the Windows store, the site sends them.
+    foreach ($certificate in $certificates) { [void]$chain.ChainPolicy.ExtraStore.Add($certificate) }
+    $trusted = $chain.Build($certificates[0])
+    if (-not $trusted) {
+        Write-Host 'Windows does not trust this chain:'
+        foreach ($element in $chain.ChainElements) {
+            $status = @($element.ChainElementStatus | ForEach-Object { $_.Status }) -join ', '
+            Write-Host "  $($element.Certificate.Subject)"
+            Write-Host "    issued by: $($element.Certificate.Issuer)"
+            if ($status) { Write-Host "    problem: $status" }
+        }
+        throw "Windows does not trust the certificate: $(@($chain.ChainStatus | ForEach-Object { $_.Status }) -join ', ')"
     }
     $number = 0
     foreach ($element in @($chain.ChainElements | Select-Object -Skip 1)) {
@@ -331,7 +342,6 @@ function Export-Authorities([string]$Folder) {
 }
 
 if ($CaFolder) {
-    Set-DownloadProxy
     Export-Authorities $CaFolder
     return
 }
