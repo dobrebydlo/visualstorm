@@ -99,13 +99,13 @@ The Laravel Pint extension sets `editor.formatOnSave` to `true` in the user sett
 
 ## Day to day
 
-**Update:** run `git pull`, then the installer without options:
+**Update:** one command, from any folder:
 
 ```bash
-scripts/install.sh
+~/visualstorm/scripts/update.sh
 ```
 
-It remembers the options of the last installation in `~/.config/visualstorm/install.conf` and prints them at the start. To change one, pass only that one, for example `--ai claude`. To return to the defaults, add `--forget`. `install.ps1` started directly from PowerShell does not use the remembered options. Your own changes to the settings move to `.bak-<date>`.
+Use the path where you cloned the repository. The script downloads the latest version and runs the installer, which remembers the options of the last installation in `~/.config/visualstorm/install.conf` and prints them at the start. To change one, pass only that one, for example `--ai claude`. To return to the defaults, add `--forget`. `install.ps1` started directly from PowerShell does not use the remembered options. Your own changes to the VS Code settings move to `.bak-<date>`.
 
 **Propose a setting to everyone:** add it to `config/settings.json`, or to your mode, and open a pull request. `install.sh --export` copies your current settings to `export`, which git ignores, so that you can compare them.
 
@@ -118,7 +118,7 @@ It remembers the options of the last installation in `~/.config/visualstorm/inst
 - Everything is in English, including comments and script output.
 - No secrets and no details of real projects. Copies of the workspace template are ignored by git.
 - PHP, Composer, Node and npm are not installed next to the editor, only in containers.
-- `install.ps1` must work in Windows PowerShell 5.1, `install.sh` in the bash 3.2 that comes with macOS. Both are safe to run again.
+- `install.ps1` must work in Windows PowerShell 5.1, the `*.sh` scripts in the bash 3.2 that comes with macOS. They are safe to run again.
 
 ## License
 
