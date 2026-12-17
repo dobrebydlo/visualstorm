@@ -303,7 +303,11 @@ has_ai local && kinds="$kinds local"
 install_file "$config/phpantom.toml" "${XDG_CONFIG_HOME:-$HOME/.config}/phpantom_lsp/.phpantom.toml"
 
 failed=""
-for id in $(extensions "$kinds"); do
+set --
+for id in $(extensions "$kinds"); do set -- "$@" "$id"; done
+# Our own extension, see extension/. It is not in the marketplace.
+set -- "$@" "$(cd "$here/../extension" && pwd)/visualstorm.vsix"
+for id in "$@"; do
     say "extension $id"
     # The marketplace request fails now and then, so try up to three times.
     for attempt in 1 2 3; do

@@ -8,7 +8,7 @@
 | 4 | `Alt+Enter` | Import, shorten names, generate and extract code, see below | most actions |
 | 5 | Select Opened File | Button above the tree, `Alt+F1` or `Ctrl+Alt+U` | full |
 | 6 | Database client | Separate application, DBeaver | outside VS Code |
-| 7 | Terminal | Built in. The **Terminal** button at the bottom left or `Alt+F12`. The workspace adds a profile for each container | full |
+| 7 | Terminal | Built in. The **Terminal** button at the bottom left or `Alt+F12`. The project setup adds a profile for each container | full |
 | 8 | Markdown | Built-in preview, including Mermaid. `Ctrl+Shift+V` | full |
 | 9 | Completion and AI | PHPantom, Laravel and [GitHub Copilot](ai.md). Claude Code and local models are optional | full |
 | 10 | Laravel Idea | Official Laravel extension: routes, config, translations, Eloquent, validation, Blade, artisan | partial, fewer code generators |
@@ -48,9 +48,9 @@ Claude Code, installed only with `--ai claude`, is proprietary. Docker means the
 
 ## Running project tools
 
-The workspace template defines tasks, `Ctrl+Shift+A` > **Run Task**: Pint for changed files, PHPStan, backend tests, and the frontend checks, ESLint and tests. The frontend tasks call the npm scripts `check`, `lint` and `test:unit:ci`; rename them to match your `package.json`. Everything runs in the containers. PHPStan also checks the project on save.
+The [project setup](../README.md#projects) creates tasks, `Ctrl+Shift+A` > **Run Task**: Pint for changed files, PHPStan, tests and every npm script of the project. Everything runs in the containers. PHPStan also checks the project on save.
 
-The **Laravel: Run Pint on Dirty Files** command will not work: it needs git, which PHP containers usually do not have. Use the **be: pint (changed files)** task instead.
+The **Laravel: Run Pint on Dirty Files** command will not work: it needs git, which PHP containers usually do not have. Use the **pint (changed files)** task instead.
 
 ## What was left out, and why
 

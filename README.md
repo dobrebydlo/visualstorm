@@ -50,13 +50,31 @@ On Windows the script also installs or updates VS Code itself. If Windows asks f
 
 1. Start the editor. On Windows use the **VS Code (WSL)** shortcut in the Start menu, not the regular one: it opens a window connected to WSL. Pin it to the taskbar if you like.
 2. Sign in to Copilot with your work account, see [ai.md](docs/ai.md).
-3. Copy `workspaces/laravel-angular.code-workspace` under your project's name and replace the paths and container names as described at the top of the file.
-4. Choose **File > Open Workspace from File** and select the copy. Next time it is in the **Recent** list. The project's containers must be running.
-5. Confirm that you trust the folder, otherwise the extensions will not start.
-6. Open the Extensions panel (`Ctrl+Shift+X`), search for `@builtin php` and disable **PHP Language Features**. PHPantom recommends this; otherwise suggestions may appear twice.
+3. Choose **File > Open Folder** and open your project. Confirm that you trust it, otherwise the extensions will not start.
+4. VS Code notices that the project runs in Docker and offers to set it up. Click **Set up**. If you closed the message, use the **Set up project** button at the bottom left. See [Projects](#projects).
+5. Click **Reload window** when the setup is finished.
+6. Open the Extensions panel (`Ctrl+Shift+X`), search for `@builtin php` and disable **PHP Language Features**. PHPantom recommends this; otherwise suggestions may appear twice. This is needed once, not for every project.
 7. Open a PHP file. On first start PHPantom downloads its server from GitHub, then indexes the project in the background. If you have Intelephense or another PHP language extension, disable it, otherwise everything appears twice.
 
-You can also open any folder with **File > Open Folder**. Navigation and completion work, but Pint and PHPStan need the workspace file to find the container.
+Next time the project is in the **Recent** list, already set up.
+
+## Projects
+
+The small [VisualStorm extension](extension/src) looks for a compose file in `.dev` or in the root of the project. It then finds the running containers that have the project folder mounted; shared services such as Traefik or PostgreSQL are skipped. If the containers are not running, it offers to start them. If several containers fit, it asks which one to use.
+
+| What it sets up | When |
+| --- | --- |
+| Formatting with Pint | The project has `vendor/bin/pint` |
+| PHPStan on save | It has `vendor/bin/phpstan` and a `phpstan.neon` |
+| The Laravel extension | It has `artisan` |
+| A terminal inside each container, in the list next to the **+** of the terminal | Always |
+| Tasks for Pint, PHPStan, tests and npm scripts, `Ctrl+Shift+A` > **Run Task** | There is no `.vscode/tasks.json` yet |
+
+The result is in `.vscode/settings.json` and `.vscode/tasks.json` of the project. They are hidden from git on your computer only, through `.git/info/exclude`.
+
+**A container was renamed, or Pint was added later:** run `Ctrl+Shift+A` > **VisualStorm: Set Up Project for Docker** again. Delete `.vscode/tasks.json` first if you want new tasks.
+
+**Several repositories in one window:** copy `workspaces/laravel-angular.code-workspace`, change it as described at the top of the file and open it with **File > Open Workspace from File**.
 
 ### Two-minute check
 
@@ -95,7 +113,7 @@ scripts/install.sh --mode alex
 
 Files are saved when you leave the editor (`files.autoSave`). Saving does not format them.
 
-The Laravel Pint extension sets `editor.formatOnSave` to `true` in the user settings on its first start. The workspace template overrides that; for other projects, set it back to `false` once.
+The Laravel Pint extension sets `editor.formatOnSave` to `true` in the user settings on its first start. The project setup overrides that; for other projects, set it back to `false` once.
 
 ## Day to day
 
@@ -118,6 +136,7 @@ Use the path where you cloned the repository. The script downloads the latest ve
 - Everything is in English, including comments and script output.
 - No secrets and no details of real projects. Copies of the workspace template are ignored by git.
 - PHP, Composer, Node and npm are not installed next to the editor, only in containers.
+- After a change in `extension/src` raise the version there, run `python3 extension/build.py` and commit the new `.vsix`.
 - `install.ps1` must work in Windows PowerShell 5.1, the `*.sh` scripts in the bash 3.2 that comes with macOS. They are safe to run again.
 
 ## License

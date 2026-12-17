@@ -1,0 +1,19 @@
+{
+  "name": "visualstorm",
+  "displayName": "VisualStorm",
+  "description": "Sets up a project that runs in Docker: finds its containers and points Pint, PHPStan and Laravel at them.",
+  "version": "1.0.0",
+  "publisher": "dobrebydlo",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/dobrebydlo/visualstorm.git" },
+  "engines": { "vscode": "^1.100.0" },
+  "categories": ["Other"],
+  "extensionKind": ["workspace"],
+  "activationEvents": ["onStartupFinished"],
+  "main": "./extension.js",
+  "contributes": {
+    "commands": [
+      { "command": "visualstorm.setUpProject", "title": "Set Up Project for Docker", "category": "VisualStorm" }
+    ]
+  }
+}
