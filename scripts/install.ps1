@@ -69,22 +69,6 @@ foreach ($url in $Proxy, $WslProxy) {
         throw "Not a valid proxy address (a password does not belong here): $url"
     }
 }
-if ($Proxy) {
-    # For the downloads below and for code.cmd
-    $PSDefaultParameterValues['Invoke-RestMethod:Proxy'] = $Proxy
-    $PSDefaultParameterValues['Invoke-WebRequest:Proxy'] = $Proxy
-    $env:HTTP_PROXY = $Proxy
-    $env:HTTPS_PROXY = $Proxy
-} elseif (-not $env:HTTPS_PROXY) {
-    # PowerShell and the VS Code window use the Windows proxy by themselves, code.cmd does not.
-    $site = [Uri]'https://marketplace.visualstudio.com'
-    $system = [Net.WebRequest]::GetSystemWebProxy().GetProxy($site)
-    if ($system -and $system -ne $site) {
-        $env:HTTP_PROXY = $system.AbsoluteUri
-        $env:HTTPS_PROXY = $system.AbsoluteUri
-    }
-}
-
 if ($Mode -and ($Mode -notmatch '^[A-Za-z0-9_-]+$' -or -not (Test-Path -LiteralPath (Join-Path $config "modes\$Mode")))) {
     throw "Unknown mode: $Mode"
 }
@@ -93,6 +77,57 @@ function Say([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
 
 function Step([string]$Text, [scriptblock]$Action) {
     if ($DryRun) { Write-Host "    [dry-run] $Text" } else { Say $Text; & $Action }
+}
+
+# Tries to reach the VS Code sites without signing in to the proxy, as code.cmd does.
+# Returns an empty string on success, otherwise the reason. An empty address means no proxy.
+function Test-Proxy([string]$Address) {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    foreach ($site in 'https://update.code.visualstudio.com/', 'https://marketplace.visualstudio.com/') {
+        $request = [Net.WebRequest]::Create($site)
+        $request.Method = 'HEAD'
+        $request.Timeout = 10000
+        $request.Proxy = if ($Address) { New-Object Net.WebProxy $Address } else { New-Object Net.WebProxy }
+        try {
+            $request.GetResponse().Close()
+        } catch {
+            $failure = $_.Exception.GetBaseException()
+            # Any answer from the site itself means that the proxy let the request through.
+            $answered = $failure -is [Net.WebException] -and $failure.Response -and [int]$failure.Response.StatusCode -ne 407
+            if (-not $answered) { return $failure.Message }
+        }
+    }
+    return ''
+}
+
+# Chooses a proxy for the downloads of this script. The VS Code window does not need it: it signs in by itself.
+function Set-DownloadProxy {
+    $site = [Uri]'https://update.code.visualstudio.com/'
+    $system = [Net.WebRequest]::GetSystemWebProxy().GetProxy($site)
+    $system = if ($system -and $system -ne $site) { $system.AbsoluteUri } else { '' }
+
+    $candidates = if ($Proxy) { @($Proxy) } else {
+        @($env:HTTPS_PROXY, $env:HTTP_PROXY, $system, 'http://127.0.0.1:3128') # the last one is the default address of Px
+    }
+    $tried = @()
+    foreach ($address in $candidates) {
+        if ($tried -contains "$address") { continue }
+        $tried += "$address"
+        $name = if ($address) { $address -replace '//[^/@]*@', '//' } else { 'no proxy' }
+        $failure = Test-Proxy $address
+        if ($failure) { Write-Host "    $name does not work: $failure"; continue }
+        Say "Downloading through: $name"
+        $env:HTTP_PROXY = $address
+        $env:HTTPS_PROXY = $address
+        if ($address) {
+            $script:PSDefaultParameterValues = @{
+                'Invoke-RestMethod:Proxy' = $address
+                'Invoke-WebRequest:Proxy' = $address
+            }
+        }
+        return
+    }
+    throw 'No working proxy was found. Start Px and pass its address: install.sh --proxy http://127.0.0.1:PORT (the port is in px.ini)'
 }
 
 # Returns an installation with a working code.cmd: leftovers of old installations do not have one.
@@ -261,6 +296,8 @@ if ($Export) {
     Say 'Move what you want to keep into config by hand'
     return
 }
+
+if (-not $DryRun) { Set-DownloadProxy }
 
 # 1. The editor itself
 $code = Find-Code

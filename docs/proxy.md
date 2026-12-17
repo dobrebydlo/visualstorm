@@ -18,7 +18,7 @@ flowchart LR
 
 Usually no options are needed:
 
-- **Windows:** VS Code and the installer use the proxy from the Windows settings.
+- **Windows:** VS Code uses the proxy from the Windows settings and signs in to it with your account. The installer cannot sign in, so it tries `HTTPS_PROXY`, the Windows proxy and Px at `127.0.0.1:3128`, and takes the first one that works.
 - **WSL:** the installer takes the address from `HTTPS_PROXY` or `HTTP_PROXY` of the terminal it runs in, upper or lower case. Check with `env | grep -i proxy`.
 - **`http.proxy` already set in VS Code** is kept.
 
@@ -30,7 +30,7 @@ If there are no such variables in Ubuntu, pass the address of Cntlm. 3128 is its
 scripts/install.sh --wsl-proxy http://127.0.0.1:3128
 ```
 
-If Windows itself has no proxy in its settings, also pass the address of Px, its port is in `px.ini`:
+If the installer says that no working proxy was found (error 407 means that the proxy wants a sign-in), start Px and pass its address too. The port is in `px.ini`:
 
 ```bash
 scripts/install.sh --proxy http://127.0.0.1:3128 --wsl-proxy http://127.0.0.1:3128
