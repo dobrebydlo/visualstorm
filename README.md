@@ -5,10 +5,13 @@ One command installs an IntelliJ keymap, a JetBrains-like theme, extensions for 
 - [What replaces what, and what is missing](docs/features.md)
 - [Keyboard shortcuts](docs/hotkeys.md)
 - [AI assistants, including Copilot Enterprise](docs/ai.md)
-- [Corporate proxy](docs/proxy.md)
+- [Installing in a company network: policies, certificates, proxy](docs/corporate.md)
+- [Corporate proxy in detail](docs/proxy.md)
 - [Working with WSL files, and why changes used to get lost](docs/wsl.md)
 
 ## Install
+
+**In a company network** with a proxy and group policies, read [corporate.md](docs/corporate.md) first.
 
 **The installer replaces your VS Code `settings.json` and `keybindings.json`.** The previous files stay next to the new ones as `.bak-<date>`. The GitHub Enterprise address used by Copilot is carried over, the [proxy](docs/proxy.md) is detected.
 
@@ -49,7 +52,7 @@ On Windows the script uses the VS Code you already have, if it is 1.89 or newer,
 
 ## First launch
 
-1. Start the editor. On Windows use the **VS Code (WSL)** shortcut in the Start menu, not the regular one: it opens a window connected to WSL. Pin it to the taskbar if you like.
+1. Start the editor. On Windows use the **VS Code (WSL)** shortcut in the Start menu, not the regular one: it opens a window connected to WSL, and the bottom left corner says `WSL: <distribution>`. Pin it to the taskbar if you like.
 2. Sign in to Copilot with your work account, see [ai.md](docs/ai.md).
 3. Choose **File > Open Folder** and open your project. Confirm that you trust it, otherwise the extensions will not start.
 4. VS Code notices that the project runs in Docker and offers to set it up. Click **Set up**. If you closed the message, use the **Set up project** button at the bottom left. See [Projects](#projects).
