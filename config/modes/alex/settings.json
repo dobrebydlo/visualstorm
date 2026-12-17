@@ -1,0 +1,9 @@
+{
+  // --- Mode: alex ---
+  "window.density.editorTabHeight": "compact",
+  "editor.autoClosingBrackets": "never",
+  "editor.autoClosingQuotes": "never",
+  "editor.autoSurround": "never",
+  "editor.copyWithSyntaxHighlighting": false,
+  "editor.wordWrap": "on",
+}

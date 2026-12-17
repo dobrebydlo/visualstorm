@@ -1,0 +1,94 @@
+// Template for a Laravel backend and an Angular frontend that run in Docker.
+// Copy it next to this file under your project's name (copies are ignored by git), then replace:
+//   ../../my-app/backend, ../../my-app/frontend - paths, relative to this file or absolute
+//   my-app-php, my-app-node                                 - container names, see "docker ps"
+//   /app                                                    - where the backend is mounted in its container
+// On Windows open it in a window connected to WSL: File > Open Workspace from File.
+{
+  // Order matters: the Laravel extension works with the first folder only.
+  // The names be/fe are used below as ${workspaceFolder:be}; the PHPStan extension cannot parse a hyphen there.
+  "folders": [
+    { "name": "be", "path": "../../my-app/backend" },
+    { "name": "fe", "path": "../../my-app/frontend" }
+  ],
+
+  "settings": {
+    // Repeated here because the Laravel Pint extension turns it on in the user settings on its first start.
+    "editor.formatOnSave": false,
+
+    // Pint: the text goes to the container through stdin, the file on disk is not changed.
+    "laravel-pint.runInDocker": true,
+    "laravel-pint.dockerContainerName": "my-app-php",
+    "laravel-pint.dockerContainerRootPath": "/app",
+
+    "Laravel.phpEnvironment": "docker",
+    "Laravel.phpCommand": ["docker", "exec", "-w", "/app", "my-app-php", "php"],
+
+    // PHPStan checks the project on save and reads its settings from phpstan.neon.
+    "phpstan.dockerContainerName": "my-app-php",
+    "phpstan.rootDir": "${workspaceFolder:be}",
+    "phpstan.configFile": "${workspaceFolder:be}/phpstan.neon",
+    "phpstan.binPath": "${workspaceFolder:be}/vendor/bin/phpstan",
+    "phpstan.paths": { "${workspaceFolder:be}": "/app" },
+    "phpstan.memoryLimit": "2G",
+
+    // Ready-made terminals inside the containers.
+    "terminal.integrated.profiles.linux": {
+      "my-app-php": { "path": "docker", "args": ["exec", "-it", "my-app-php", "bash"], "icon": "server" },
+      "my-app-node": { "path": "docker", "args": ["exec", "-it", "my-app-node", "sh"], "icon": "browser" }
+    }
+  },
+
+  // Terminal > Run Task
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        // git is in WSL, not in the container, so pint --dirty does not work there: build the file list here.
+        "label": "be: pint (changed files)",
+        "type": "process",
+        "command": "bash",
+        "args": ["-c", "{ git diff -z --name-only --diff-filter=ACMR HEAD -- '*.php'; git ls-files -z -o --exclude-standard -- '*.php'; } | xargs -0 -r docker exec -w /app my-app-php vendor/bin/pint"],
+        "options": { "cwd": "${workspaceFolder:be}" },
+        "problemMatcher": []
+      },
+      {
+        "label": "be: phpstan",
+        "type": "process",
+        "command": "docker",
+        "args": ["exec", "-t", "-w", "/app", "my-app-php", "vendor/bin/phpstan", "analyse", "--memory-limit=2G"],
+        "problemMatcher": []
+      },
+      {
+        "label": "be: tests",
+        "type": "process",
+        "command": "docker",
+        "args": ["exec", "-t", "-w", "/app", "my-app-php", "php", "artisan", "test", "--parallel"],
+        "group": "test",
+        "problemMatcher": []
+      },
+      {
+        "label": "fe: npm run check",
+        "type": "process",
+        "command": "docker",
+        "args": ["exec", "-t", "my-app-node", "npm", "run", "check"],
+        "problemMatcher": []
+      },
+      {
+        "label": "fe: eslint",
+        "type": "process",
+        "command": "docker",
+        "args": ["exec", "-t", "my-app-node", "npm", "run", "lint"],
+        "problemMatcher": ["$eslint-stylish"]
+      },
+      {
+        "label": "fe: tests",
+        "type": "process",
+        "command": "docker",
+        "args": ["exec", "-t", "my-app-node", "npm", "run", "test:unit:ci"],
+        "group": "test",
+        "problemMatcher": []
+      }
+    ]
+  }
+}

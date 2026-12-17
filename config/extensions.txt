@@ -1,0 +1,41 @@
+# Format: <where> <identifier>
+#   ui        - into the editor itself (on Windows, installed in Windows)
+#   windows   - into the editor itself, Windows only
+#   workspace - next to the code (on Windows, installed inside WSL)
+#   claude    - same as workspace, but only with --ai claude / -Ai claude
+#   local     - same as workspace, but only with --ai local / -Ai local
+#   optional  - same as workspace, but only with --optional / -Optional
+
+# Appearance and keymap
+windows   ms-vscode-remote.remote-wsl
+ui        k--kato.intellij-idea-keybindings
+ui        EliasND.jetbrains-dark
+ui        fogio.jetbrains-file-icon-theme
+
+# PHP and Laravel
+workspace phpantom.phpantom
+workspace laravel.vscode-laravel
+workspace open-southeners.laravel-pint
+workspace SanderRonde.phpstan-vscode
+
+# Frontend
+workspace Angular.ng-template
+workspace dbaeumer.vscode-eslint
+
+# General
+workspace EditorConfig.EditorConfig
+workspace lkqm.gitblame-annotations
+workspace holazz.vsc-reveal
+
+# AI. GitHub Copilot is built into VS Code and needs no extension.
+claude    anthropic.claude-code
+# Local models through Ollama. Not together with Copilot: both use Ctrl+I.
+local     rjmacarthy.twinny
+
+# Optional
+optional  ms-azuretools.vscode-containers
+optional  GitLab.gitlab-workflow
+optional  redhat.vscode-yaml
+optional  mikestead.dotenv
+optional  Vue.volar
+optional  HashiCorp.terraform

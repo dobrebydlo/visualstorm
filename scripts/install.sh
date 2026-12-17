@@ -1,0 +1,317 @@
+#!/usr/bin/env bash
+# Installs the PhpStorm-like VS Code profile on Linux, macOS and Windows with WSL.
+# Inside WSL it starts install.ps1: the editor itself and its settings live in Windows.
+# install.ps1 then calls this script back with --wsl-part to install the extensions that run next to the code.
+set -euo pipefail
+
+MIN_VERSION="1.138.0" # required by the IntelliJ IDEA Keybindings extension
+
+here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+config="$here/../config"
+dry_run=0 optional=0 export_mode=0 code_bin="" ai="copilot" mode="" ghe_url="" proxy="" wsl_proxy="" wsl_part=0
+
+usage() {
+    cat <<'TXT'
+install.sh [--ai LIST] [--mode NAME] [--ghe-url URL] [--proxy URL] [--wsl-proxy URL] [--optional] [--code PATH]
+           [--forget] [--dry-run] [--export]
+
+The options are remembered, so an update needs none. An option given again replaces the remembered one.
+
+  --ai        AI assistants, comma separated: copilot (default), claude, local (Twinny and Ollama), none;
+              copilot and local cannot be combined
+  --mode      personal preferences on top of the common profile, a folder in config/modes: alex
+  --ghe-url   address of your company on GHE.com, such as https://octocorp.ghe.com;
+              only for Copilot accounts that live there, accounts on github.com do not need it
+  --proxy     proxy for VS Code and for the downloads of this script, such as http://127.0.0.1:3128
+  --wsl-proxy Windows only: proxy inside WSL, if its address differs from --proxy
+  --optional  also install the extensions marked optional
+  --dry-run   show the actions without changing anything
+  --export    copy the current VS Code settings to export to compare them with the repository
+  --code      path to the code command if it was not found automatically
+  --forget    ignore the remembered options and start from the defaults
+TXT
+}
+
+# Options of the previous installation, one "name=value" per line. The file is read as text, never executed.
+saved="${XDG_CONFIG_HOME:-$HOME/.config}/visualstorm/install.conf"
+use_saved=1
+for arg in "$@"; do
+    case "$arg" in --forget | --wsl-part) use_saved=0 ;; esac # install.ps1 passes everything to --wsl-part itself
+done
+if [ "$use_saved" = 1 ] && [ -f "$saved" ]; then
+    while IFS='=' read -r name value; do
+        case "$name" in
+            ai) ai="$value" ;;
+            mode) mode="$value" ;;
+            ghe-url) ghe_url="$value" ;;
+            proxy) proxy="$value" ;;
+            wsl-proxy) wsl_proxy="$value" ;;
+            optional) optional="$value" ;;
+            code) code_bin="$value" ;;
+        esac
+    done <"$saved"
+fi
+ghe_url_given=0
+
+while [ $# -gt 0 ]; do
+    case "$1" in
+        --ai) ai="${2:?--ai needs a list}"; shift ;;
+        --mode) mode="${2:?--mode needs a name}"; shift ;;
+        --ghe-url) ghe_url="${2:?--ghe-url needs an address}"; ghe_url_given=1; shift ;;
+        --proxy) proxy="${2:?--proxy needs an address}"; shift ;;
+        --wsl-proxy) wsl_proxy="${2:?--wsl-proxy needs an address}"; shift ;;
+        --wsl-part) wsl_part=1 ;; # internal, used by install.ps1
+        --optional) optional=1 ;;
+        --dry-run) dry_run=1 ;;
+        --export) export_mode=1 ;;
+        --forget) ;; # handled above
+        --code) code_bin="${2:?--code needs a path}"; shift ;;
+        -h | --help) usage; exit 0 ;;
+        *) usage >&2; exit 2 ;;
+    esac
+    shift
+done
+
+say() { printf '==> %s\n' "$*"; }
+die() { printf 'Error: %s\n' "$*" >&2; exit 1; }
+run() { if [ "$dry_run" = 1 ]; then printf '    [dry-run] %s\n' "$*"; else "$@"; fi; }
+
+case "$(uname -s)" in
+    Darwin) os=mac ;;
+    Linux) if grep -qi microsoft /proc/version; then os=wsl; else os=linux; fi ;;
+    *) die "$(uname -s) is not supported; on Windows use install.ps1" ;;
+esac
+
+ai="$(printf '%s' "$ai" | tr '[:upper:]' '[:lower:]')"
+has_ai() { case ",$ai," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
+for name in $(printf '%s' "$ai" | tr ',' ' '); do
+    case "$name" in copilot | claude | local | none) ;; *) die "unknown AI assistant: $name" ;; esac
+done
+if has_ai copilot && has_ai local; then
+    die "copilot and local cannot be combined: both use Ctrl+I and suggest code as you type"
+fi
+# A remembered address loses its meaning when Copilot is no longer selected.
+[ "$ghe_url_given" = 1 ] || has_ai copilot || ghe_url=""
+ghe_url="${ghe_url%/}"
+if [ -n "$ghe_url" ]; then
+    grep -Eq '^https://[A-Za-z0-9.-]+$' <<<"$ghe_url" || die "not a valid address: $ghe_url"
+    has_ai copilot || die "--ghe-url makes sense only with --ai copilot"
+fi
+
+for url in "$proxy" "$wsl_proxy"; do
+    [ -z "$url" ] || grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$' <<<"$url" ||
+        die "not a valid proxy address (a password does not belong here): $url"
+done
+[ -z "$wsl_proxy" ] || [ "$os" = wsl ] || die "--wsl-proxy makes sense only in WSL"
+
+if [ -n "$mode" ]; then
+    case "$mode" in *[!A-Za-z0-9_-]*) die "not a valid mode name: $mode" ;; esac
+    [ -d "$config/modes/$mode" ] || die "unknown mode: $mode"
+fi
+
+if [ "$wsl_part" = 0 ] && [ "$export_mode" = 0 ]; then
+    options="ai=$ai"
+    [ -z "$mode" ] || options="$options
+mode=$mode"
+    [ -z "$ghe_url" ] || options="$options
+ghe-url=$ghe_url"
+    [ -z "$proxy" ] || options="$options
+proxy=$proxy"
+    [ -z "$wsl_proxy" ] || options="$options
+wsl-proxy=$wsl_proxy"
+    [ "$optional" != 1 ] || options="$options
+optional=1"
+    [ -z "$code_bin" ] || options="$options
+code=$code_bin"
+    say "options: $(printf '%s' "$options" | tr '\n' ' ')"
+    if [ "$dry_run" = 0 ]; then
+        mkdir -p "$(dirname "$saved")"
+        printf '%s\n' "$options" >"$saved"
+    fi
+fi
+
+if [ "$os" = wsl ] && [ "$wsl_part" = 0 ]; then
+    # The Windows PATH may be hidden in WSL, so fall back to the full path.
+    powershell="$(command -v powershell.exe || true)"
+    [ -n "$powershell" ] || powershell=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+    [ -x "$powershell" ] || die "powershell.exe was not found, run install.ps1 in Windows"
+    set -- -Ai "$ai"
+    [ -z "$mode" ] || set -- "$@" -Mode "$mode"
+    [ -z "$ghe_url" ] || set -- "$@" -GheUrl "$ghe_url"
+    [ -z "$proxy" ] || set -- "$@" -Proxy "$proxy"
+    [ -z "$wsl_proxy" ] || set -- "$@" -WslProxy "$wsl_proxy"
+    [ "$optional" = 0 ] || set -- "$@" -Optional
+    [ "$dry_run" = 0 ] || set -- "$@" -DryRun
+    [ "$export_mode" = 0 ] || set -- "$@" -Export
+    script="$(wslpath -w "$here/install.ps1")"
+    cd /mnt/c # Windows programs complain about a Linux working directory
+    exec "$powershell" -NoProfile -ExecutionPolicy Bypass -File "$script" "$@"
+fi
+
+find_code() {
+    local candidate
+    if [ "$os" = wsl ]; then
+        # Use the Windows version: it is the one that installs extensions into WSL.
+        for candidate in \
+            "/mnt/c/Program Files/Microsoft VS Code/bin/code" \
+            /mnt/c/Users/*/AppData/Local/Programs/"Microsoft VS Code"/bin/code; do
+            [ -f "$candidate" ] && { printf '%s' "$candidate"; return; }
+        done
+    fi
+    command -v code 2>/dev/null && return
+    candidate="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+    [ -x "$candidate" ] && printf '%s' "$candidate"
+    return 0
+}
+
+# True if version $1 is not lower than $2.
+version_ok() {
+    awk -v a="$1" -v b="$2" 'BEGIN {
+        split(a, x, "."); split(b, y, ".")
+        for (i = 1; i <= 3; i++) { if (x[i]+0 > y[i]+0) exit 0; if (x[i]+0 < y[i]+0) exit 1 }
+        exit 0
+    }'
+}
+
+# Identifiers of extensions with the given marks: extensions "ui workspace"
+extensions() {
+    awk -v want=" $* " '{ sub(/#.*/, "") } NF >= 2 && index(want, " " $1 " ") { print $2 }' \
+        "$config/extensions.txt"
+}
+
+# Copies a file and keeps the previous version next to it. Identical files are left alone.
+install_file() {
+    local from="$1" to="$2"
+    if [ -f "$to" ] && cmp -s "$from" "$to"; then
+        say "unchanged: $to"
+        return
+    fi
+    if [ -f "$to" ]; then
+        run cp -p "$to" "$to.bak-$(date +%Y%m%d-%H%M%S)"
+    fi
+    run mkdir -p "$(dirname "$to")"
+    run cp "$from" "$to"
+    say "written: $to"
+}
+
+# Prints a config file with the selected mode inserted at the @mode line.
+# The first and last lines of a mode file are its outer brackets, they are dropped.
+render_mode() {
+    local part=""
+    [ -z "$mode" ] || part="$config/modes/$mode/$1"
+    awk -v part="$part" '
+        /^  \/\/ @mode/ {
+            found = 1
+            if (part == "") next
+            while ((getline line < part) > 0) { if (n++ > 1) print previous; previous = line }
+            next
+        }
+        { print }
+        END { if (!found) exit 1 }
+    ' "$config/$1" || die "the @mode line was not found in $1"
+}
+
+# Prints settings.json adjusted to the selected mode and AI assistants.
+render_settings() {
+    local disable=false
+    has_ai copilot || disable=true
+    render_mode settings.json | awk -v disable="$disable" -v url="$ghe_url" -v proxy="$proxy" '
+        /^  "chat\.disableAIFeatures": false,$/ {
+            print "  \"chat.disableAIFeatures\": " disable ","
+            if (url != "") {
+                print "  \"github-enterprise.uris\": [\"" url "\"],"
+                print "  \"github.copilot.advanced\": { \"authProvider\": \"github-enterprise\" },"
+            }
+            if (proxy != "") print "  \"http.proxy\": \"" proxy "\","
+            found = 1; next
+        }
+        { print }
+        END { if (!found) exit 1 }
+    ' || die "chat.disableAIFeatures was not found in settings.json"
+}
+
+case "$os" in
+    mac) user_dir="$HOME/Library/Application Support/Code/User" ;;
+    *) user_dir="${XDG_CONFIG_HOME:-$HOME/.config}/Code/User" ;;
+esac
+
+if [ "$export_mode" = 1 ]; then
+    run mkdir -p "$here/../export"
+    for name in settings.json keybindings.json; do
+        [ -f "$user_dir/$name" ] || die "file not found: $user_dir/$name"
+        run cp "$user_dir/$name" "$here/../export/$name"
+    done
+    say "copied to export; move what you want to keep into config by hand"
+    exit 0
+fi
+
+# Inside WSL this script gets --wsl-proxy, or --proxy if there is no separate one.
+effective_proxy="${wsl_proxy:-$proxy}"
+if [ -n "$effective_proxy" ]; then
+    export http_proxy="$effective_proxy" https_proxy="$effective_proxy"
+    export HTTP_PROXY="$effective_proxy" HTTPS_PROXY="$effective_proxy"
+    export no_proxy="${no_proxy:-localhost,127.0.0.1}"
+fi
+
+[ -n "$code_bin" ] || code_bin="$(find_code)"
+if [ -z "$code_bin" ]; then
+    case "$os" in
+        mac) die "VS Code was not found. Install it: brew install --cask visual-studio-code" ;;
+        wsl) die "VS Code was not found in Windows" ;;
+        linux) die "VS Code was not found. Install the package from https://code.visualstudio.com/download" ;;
+    esac
+fi
+say "VS Code: $code_bin"
+
+if [ "$os" = wsl ]; then
+    # wsl.conf may contain appendWindowsPath=false, and then WSL has no code command.
+    if ! command -v code >/dev/null 2>&1; then
+        run mkdir -p "$HOME/.local/bin"
+        run ln -sfn "$code_bin" "$HOME/.local/bin/code"
+        say "the code command was added to ~/.local/bin"
+    fi
+    if [ -n "$wsl_proxy" ]; then
+        # By default extensions in WSL take the proxy address from Windows. This file overrides it.
+        machine="$HOME/.vscode-server/data/Machine/settings.json"
+        rendered="$(mktemp)"
+        trap 'rm -f "$rendered"' EXIT
+        printf '{\n  "http.useLocalProxyConfiguration": false,\n  "http.proxy": "%s"\n}\n' "$wsl_proxy" >"$rendered"
+        if [ -s "$machine" ] && ! grep -q '"http.proxy"' "$machine" && grep -q '"' "$machine"; then
+            say "$machine has other settings, add these lines to it yourself:"
+            cat "$rendered"
+        else
+            install_file "$rendered" "$machine"
+        fi
+    fi
+    kinds="workspace"
+else
+    version="$("$code_bin" --version | head -n 1)"
+    version_ok "$version" "$MIN_VERSION" || die "VS Code $MIN_VERSION or newer is required, $version is installed"
+    rendered="$(mktemp -d)"
+    trap 'rm -rf "$rendered"' EXIT
+    render_settings >"$rendered/settings.json"
+    render_mode keybindings.json >"$rendered/keybindings.json"
+    install_file "$rendered/settings.json" "$user_dir/settings.json"
+    install_file "$rendered/keybindings.json" "$user_dir/keybindings.json"
+    kinds="ui workspace"
+fi
+has_ai claude && kinds="$kinds claude"
+has_ai local && kinds="$kinds local"
+[ "$optional" = 1 ] && kinds="$kinds optional"
+
+# The PHP language server runs next to the code, so its settings are here on every system.
+install_file "$config/phpantom.toml" "${XDG_CONFIG_HOME:-$HOME/.config}/phpantom_lsp/.phpantom.toml"
+
+failed=""
+for id in $(extensions "$kinds"); do
+    say "extension $id"
+    # The marketplace request fails now and then, so try up to three times.
+    for attempt in 1 2 3; do
+        # </dev/null: otherwise code in WSL may consume the standard input of this script.
+        run "$code_bin" --install-extension "$id" --force </dev/null && break
+        if [ "$attempt" = 3 ]; then failed="$failed $id"; else sleep 2; fi
+    done
+done
+
+[ -z "$failed" ] || die "failed to install:$failed"
+say "done"

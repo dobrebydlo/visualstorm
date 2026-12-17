@@ -1,0 +1,14 @@
+# PHPantom settings for every project. The installer puts this file at
+# ~/.config/phpantom_lsp/.phpantom.toml (inside WSL on Windows).
+# A .phpantom.toml in a project overrides it key by key.
+
+# PHP exists only in containers, where PHPantom cannot run these tools.
+# PHPStan and Pint are handled by their own VS Code extensions through docker exec.
+[phpstan]
+command = ""
+
+[formatting]
+enabled = false
+
+[indexing]
+exclude = [".claude/worktrees/", "storage/framework/"]

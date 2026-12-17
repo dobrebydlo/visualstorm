@@ -1,0 +1,7 @@
+*.log
+*.bak-*
+/export/
+
+# Workspaces of real projects stay local, only the template is shared.
+/workspaces/*
+!/workspaces/laravel-angular.code-workspace

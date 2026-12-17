@@ -1,0 +1,17 @@
+// The IntelliJ IDEA Keybindings extension provides the base. Only the differences from it are here.
+// The file is shared by Windows, Linux and macOS.
+[
+  // @mode (the installer puts config/modes/<name>/keybindings.json here)
+
+  // Too close to Ctrl+W: it would close the whole window.
+  { "key": "ctrl+shift+w", "command": "-workbench.action.closeWindow" },
+
+  // Select Opened File.
+  { "key": "alt+f1", "command": "workbench.files.action.showActiveFileInExplorer" },
+
+  // Annotate with Git Blame: a column with author and date for the whole file.
+  // The extension's own Ctrl+Alt+B is removed: it is Go to Implementation.
+  { "key": "ctrl+alt+b", "command": "-git.blame.toggle" },
+  { "key": "cmd+alt+b", "command": "-git.blame.toggle" },
+  { "key": "alt+shift+b", "command": "git.blame.toggle", "when": "editorTextFocus" }
+]

@@ -1,0 +1,94 @@
+// Installed by the script in the visualstorm repository.
+// Change this file in the repository, not the installed copy: the next installation replaces it.
+{
+  // --- Appearance: JetBrains Dark ---
+  "workbench.colorTheme": "JetBrains Faithful", // shown as "JetBrains Dark" in the theme menu
+  "workbench.iconTheme": "jetbrains-file-icon-theme-auto",
+  "workbench.tree.indent": 16,
+  "workbench.startupEditor": "welcomePageInEmptyWorkbench", // recent projects when no project is open
+  "workbench.editor.empty.hint": "hidden",
+  "editor.fontFamily": "'JetBrains Mono', Consolas, Menlo, 'DejaVu Sans Mono', monospace",
+  "editor.fontSize": 13,
+  "editor.lineHeight": 1.6,
+  "editor.minimap.enabled": false,
+
+  // --- Tabs and project tree ---
+  "workbench.editor.enablePreview": false, // a single click opens a regular tab, not a temporary one
+  "explorer.compactFolders": false,
+  // The tree does not jump by itself: use the Select Opened File button, Alt+F1 or Ctrl+Alt+U.
+  "explorer.autoReveal": false,
+
+  // @mode (the installer puts config/modes/<name>/settings.json here)
+
+  // --- Completion ---
+  "editor.wordBasedSuggestions": "off",
+  "editor.acceptSuggestionOnCommitCharacter": false,
+  "editor.suggestSelection": "first",
+  "editor.inlineSuggest.enabled": true, // AI suggestions as you type, Tab accepts
+
+  // --- Saving ---
+  // The file is saved when you leave the editor, including for the terminal. So it has no unsaved
+  // edits by the time Pint runs, and VS Code reloads it from disk without asking.
+  "files.autoSave": "onFocusChange",
+  "files.eol": "\n",
+  "files.insertFinalNewline": true,
+  "workbench.localHistory.enabled": true,
+  // Saving never reformats, Ctrl+Alt+L does. The Laravel Pint extension switches this to true on its first start.
+  "editor.formatOnSave": false,
+
+  // --- Search and file watching ---
+  "search.smartCase": true,
+  "search.exclude": {
+    "**/.claude/worktrees": true,
+    "**/.angular": true,
+    "**/playwright-report": true
+  },
+  "files.watcherExclude": {
+    "**/.claude/worktrees/**": true,
+    "**/node_modules/**": true,
+    "**/.angular/**": true,
+    "**/dist/**": true,
+    "**/coverage/**": true,
+    "**/storage/framework/**": true
+  },
+
+  // --- PHP ---
+  // PHPantom replaces the built-in support, no local php is needed. Its other settings are in phpantom.toml.
+  "php.suggest.basic": false,
+  "php.validate.enable": false,
+  // The extension downloads the server from GitHub. The version is fixed so that everyone has the same one
+  // and nothing updates by itself; raise it here after checking the release.
+  "phpantom.releaseTag": "1.1.0",
+  "phpantom.autoUpdate": false,
+  "[php]": {
+    "editor.defaultFormatter": "open-southeners.laravel-pint"
+  },
+  "phpstan.suppressWorkspaceMessage": true,
+
+  // --- JS / TS / Angular ---
+  "js/ts.updateImportsOnFileMove.enabled": "always",
+
+  // --- Git ---
+  "git.blame.editorDecoration.enabled": true,
+  "git.blame.editorDecoration.template": "${authorName}, ${authorDate} • ${subject}",
+  "git.openRepositoryInParentFolders": "never",
+  "diffEditor.ignoreTrimWhitespace": false,
+  // The author and date column for the whole file comes from Git Blame Annotations (Alt+Shift+B).
+  "gitblame.dateFormatStyle": "DD.MM.YYYY",
+
+  // --- AI ---
+  // Copilot is built into VS Code. The installer sets this to true when Copilot is not selected with --ai / -Ai.
+  "chat.disableAIFeatures": false,
+  // Used only if these extensions are installed (--ai claude, --ai local).
+  "claudeCode.preferredLocation": "sidebar",
+  // Twinny stays silent until called: it takes no video memory and inserts no text on its own.
+  "twinny.autoSuggestEnabled": false,
+  "twinny.warmUpModel": false,
+
+  // --- Terminal ---
+  // In the terminal, Ctrl+E goes to the shell (end of line) instead of opening the file list.
+  "terminal.integrated.commandsToSkipShell": ["-workbench.action.quickOpen"],
+  "terminal.integrated.scrollback": 10000,
+
+  "telemetry.telemetryLevel": "off"
+}

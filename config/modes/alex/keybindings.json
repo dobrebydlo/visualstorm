@@ -1,0 +1,13 @@
+[
+  // --- Mode: alex ---
+  // Ctrl+W closes the tab. In the terminal it stays with the shell (delete word).
+  { "key": "ctrl+w", "command": "-editor.action.smartSelect.grow" },
+  { "key": "ctrl+w", "command": "workbench.action.closeActiveEditor", "when": "!terminalFocus" },
+
+  // Ctrl+Tab and Ctrl+Shift+Tab move through adjacent tabs, without a list.
+  { "key": "ctrl+tab", "command": "workbench.action.nextEditor", "when": "!inQuickOpen" },
+  { "key": "ctrl+shift+tab", "command": "workbench.action.previousEditor", "when": "!inQuickOpen" },
+
+  // Double Shift does nothing.
+  { "key": "shift shift", "command": "-workbench.action.quickOpen" },
+]
