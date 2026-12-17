@@ -19,6 +19,8 @@
     Proxy for VS Code and for the downloads of this script, such as http://127.0.0.1:3128.
 .PARAMETER WslProxy
     Proxy inside WSL, if its address differs from -Proxy.
+.PARAMETER Repo
+    Folder of the repository, if this script runs from a copy. Used by install.sh.
 .PARAMETER Optional
     Also install the extensions marked optional.
 .PARAMETER DryRun
@@ -37,6 +39,7 @@ param(
     [string]$GheUrl,
     [string]$Proxy,
     [string]$WslProxy,
+    [string]$Repo,
     [switch]$Optional,
     [switch]$DryRun,
     [switch]$Export,
@@ -47,7 +50,8 @@ param(
 $ErrorActionPreference = 'Stop'
 $MinVersion = [version]'1.138.0' # required by the IntelliJ IDEA Keybindings extension
 
-$config = Join-Path (Split-Path $PSScriptRoot -Parent) 'config'
+if (-not $Repo) { $Repo = Split-Path $PSScriptRoot -Parent }
+$config = Join-Path $Repo 'config'
 $userDir = Join-Path $env:APPDATA 'Code\User'
 
 # With powershell -File the list arrives as one string.
@@ -235,7 +239,7 @@ function Install-Shortcut([string]$Exe, [string]$DistroName) {
     }
 }
 
-$script = Join-Path $PSScriptRoot 'install.sh'
+$script = Join-Path $Repo 'scripts\install.sh'
 $wslPath = Resolve-WslPath $script
 if ($wslPath -and -not $Distro) { $Distro = $wslPath.Distro }
 
@@ -248,7 +252,7 @@ if ($Shortcut) {
 }
 
 if ($Export) {
-    $exportDir = Join-Path (Split-Path $PSScriptRoot -Parent) 'export'
+    $exportDir = Join-Path $Repo 'export'
     Step "Creating $exportDir" { New-Item -ItemType Directory -Force -Path $exportDir | Out-Null }
     foreach ($name in 'settings.json', 'keybindings.json') {
         $from = Join-Path $userDir $name

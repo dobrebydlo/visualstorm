@@ -8,12 +8,12 @@ MIN_VERSION="1.138.0" # required by the IntelliJ IDEA Keybindings extension
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 config="$here/../config"
-dry_run=0 optional=0 export_mode=0 code_bin="" ai="copilot" mode="" ghe_url="" proxy="" wsl_proxy="" wsl_part=0
+dry_run=0 optional=0 export_mode=0 code_bin="" ai="copilot" mode="" ghe_url="" proxy="" wsl_proxy="" wsl_part=0 manual=0
 
 usage() {
     cat <<'TXT'
 install.sh [--ai LIST] [--mode NAME] [--ghe-url URL] [--proxy URL] [--wsl-proxy URL] [--optional] [--code PATH]
-           [--forget] [--dry-run] [--export]
+           [--forget] [--manual] [--dry-run] [--export]
 
 The options are remembered, so an update needs none. An option given again replaces the remembered one.
 
@@ -28,6 +28,7 @@ The options are remembered, so an update needs none. An option given again repla
   --dry-run   show the actions without changing anything
   --export    copy the current VS Code settings to export to compare them with the repository
   --code      path to the code command if it was not found automatically
+  --manual    Windows only: do not run PowerShell scripts, print the steps for the Windows part instead
   --forget    ignore the remembered options and start from the defaults
 TXT
 }
@@ -65,6 +66,7 @@ while [ $# -gt 0 ]; do
         --dry-run) dry_run=1 ;;
         --export) export_mode=1 ;;
         --forget) ;; # handled above
+        --manual) manual=1 ;;
         --code) code_bin="${2:?--code needs a path}"; shift ;;
         -h | --help) usage; exit 0 ;;
         *) usage >&2; exit 2 ;;
@@ -195,7 +197,19 @@ code=$code_bin"
     fi
 fi
 
-if [ "$os" = wsl ] && [ "$wsl_part" = 0 ]; then
+[ "$manual" = 0 ] || [ "$os" = wsl ] || die "--manual makes sense only in WSL"
+
+if [ "$os" = wsl ] && [ "$wsl_part" = 0 ] && [ "$manual" = 0 ]; then
+    # Company policy has priority over -ExecutionPolicy. This shows the policy that is really in effect.
+    policy="$(cd /mnt/c && "$(find_powershell)" -NoProfile -ExecutionPolicy Bypass -Command Get-ExecutionPolicy </dev/null | tr -d '\r')" || policy=""
+    case "$policy" in
+        AllSigned | Restricted)
+            say "your company's PowerShell policy ($policy) does not allow this script, so the Windows part is up to you"
+            manual=1 ;;
+    esac
+fi
+
+if [ "$os" = wsl ] && [ "$wsl_part" = 0 ] && [ "$manual" = 0 ]; then
     powershell="$(find_powershell)"
     [ -x "$powershell" ] || die "powershell.exe was not found, run install.ps1 in Windows"
     set -- -Ai "$ai"
@@ -206,9 +220,21 @@ if [ "$os" = wsl ] && [ "$wsl_part" = 0 ]; then
     [ "$optional" = 0 ] || set -- "$@" -Optional
     [ "$dry_run" = 0 ] || set -- "$@" -DryRun
     [ "$export_mode" = 0 ] || set -- "$@" -Export
-    script="$(wslpath -w "$here/install.ps1")"
     cd /mnt/c # Windows programs complain about a Linux working directory
-    exec "$powershell" -NoProfile -ExecutionPolicy Bypass -File "$script" "$@"
+
+    # For Windows the Linux folder is a network path, and unsigned scripts from the network are often forbidden.
+    # So the script runs from a copy on the Windows disk and reads everything else from the repository.
+    # shellcheck disable=SC2016 # the variable is for PowerShell
+    temp="$("$powershell" -NoProfile -Command '[Console]::Write($env:TEMP)' </dev/null)"
+    [ -n "$temp" ] || die "the Windows temporary folder was not found"
+    copy="$(wslpath -u "$temp")/visualstorm-install-$$.ps1"
+    trap 'rm -f "$copy"' EXIT
+    cp "$here/install.ps1" "$copy"
+    status=0
+    "$powershell" -NoProfile -ExecutionPolicy Bypass -File "$(wslpath -w "$copy")" \
+        -Repo "$(wslpath -w "$here/..")" "$@" || status=$?
+    [ "$status" = 0 ] || say "if Windows blocked the script, run this command again with --manual"
+    exit "$status"
 fi
 
 find_code() {
@@ -303,6 +329,46 @@ if [ "$export_mode" = 1 ]; then
     exit 0
 fi
 
+# Prepares the files for the Windows part and prints what to do with them.
+print_manual_steps() {
+    local folder="$here/../manual" distro="${WSL_DISTRO_NAME:-Ubuntu}" id
+    if [ "$dry_run" = 0 ]; then
+        mkdir -p "$folder"
+        render_settings >"$folder/settings.json"
+        render_mode keybindings.json >"$folder/keybindings.json"
+        folder="$(wslpath -w "$folder")"
+    fi
+    cat <<TXT
+
+Do this in Windows:
+
+1. Install or update VS Code, version $MIN_VERSION or newer is required:
+   https://code.visualstudio.com/download
+2. Open VS Code, press Ctrl+Shift+X and install these extensions, searching by name:
+TXT
+    for id in $(extensions "windows ui"); do printf '     %s\n' "$id"; done
+    cat <<TXT
+3. Close VS Code. Press Win+R and open this folder:
+     %APPDATA%\\Code\\User
+   Rename settings.json and keybindings.json there, if they exist, to keep them.
+4. Press Win+R, open the next folder and copy both files from it to the first one:
+     $folder
+5. Create a shortcut on the desktop (right click > New > Shortcut) with this target.
+   Use the path where VS Code is installed:
+     "%ProgramFiles%\\Microsoft VS Code\\Code.exe" --remote wsl+$distro
+
+TXT
+}
+
+if [ "$manual" = 1 ]; then
+    print_manual_steps
+    if [ -z "$code_bin" ] && [ -z "$(find_code)" ]; then
+        say "after these steps run the same command again to install the extensions for WSL"
+        exit 1
+    fi
+    say "the WSL part is installed now, the steps above can be done afterwards"
+fi
+
 # Inside WSL this script gets --wsl-proxy, or --proxy if there is no separate one.
 effective_proxy="${wsl_proxy:-$proxy}"
 if [ -n "$effective_proxy" ]; then
@@ -377,3 +443,4 @@ done
 
 [ -z "$failed" ] || die "failed to install:$failed"
 say "done"
+[ "$manual" = 0 ] || say "now do the Windows part, the steps are printed above"

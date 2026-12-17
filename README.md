@@ -35,7 +35,7 @@ One command installs an IntelliJ keymap, a JetBrains-like theme, extensions for 
    scripts/install.sh
    ```
 
-On Windows the script also installs or updates VS Code itself. If Windows asks for administrator rights, that is the VS Code installer.
+On Windows the script also installs or updates VS Code itself. If your company forbids unsigned PowerShell scripts, it installs the WSL part and prints what to do in Windows by hand. If Windows asks for administrator rights, that is the VS Code installer.
 
 | Option | Meaning |
 | --- | --- |
@@ -43,6 +43,7 @@ On Windows the script also installs or updates VS Code itself. If Windows asks f
 | `--mode NAME` | Personal preferences on top of the common profile, see [Modes](#modes) |
 | `--ghe-url URL` | Your company's address on GHE.com, if your Copilot account lives there |
 | `--proxy URL`, `--wsl-proxy URL` | Corporate proxy, if it was not detected, see [proxy.md](docs/proxy.md) |
+| `--manual` | Windows only: print the steps for the Windows part instead of running a PowerShell script |
 | `--forget` | Ignore the options remembered from the last installation |
 | `--optional` | Also Docker, GitLab, YAML, dotenv, Vue and Terraform support. Full list: [extensions.txt](config/extensions.txt) |
 
