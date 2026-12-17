@@ -18,7 +18,7 @@ The installer remembers the choice. Run it again with another `--ai` to change i
 2. Click the account icon at the bottom left, or the Copilot icon in the title bar, and sign in with the **GitHub account your company gave the Copilot license to**. If you also have a personal account, check which one is used.
 3. Open any file and start typing. A grey suggestion should appear, `Tab` accepts it.
 
-**Your company uses GHE.com** (you open GitHub at an address like `https://octocorp.ghe.com`). Pass the address to the installer:
+**Your company has its own GitHub address**, like `https://octocorp.ghe.com`. If Copilot already works with it in your VS Code, the installer takes the address from your current settings, and you do not have to sign in again. Otherwise pass it:
 
 ```bash
 scripts/install.sh --ghe-url https://octocorp.ghe.com

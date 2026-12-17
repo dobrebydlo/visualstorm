@@ -71,6 +71,14 @@ if ($Proxy) {
     $PSDefaultParameterValues['Invoke-WebRequest:Proxy'] = $Proxy
     $env:HTTP_PROXY = $Proxy
     $env:HTTPS_PROXY = $Proxy
+} elseif (-not $env:HTTPS_PROXY) {
+    # PowerShell and the VS Code window use the Windows proxy by themselves, code.cmd does not.
+    $site = [Uri]'https://marketplace.visualstudio.com'
+    $system = [Net.WebRequest]::GetSystemWebProxy().GetProxy($site)
+    if ($system -and $system -ne $site) {
+        $env:HTTP_PROXY = $system.AbsoluteUri
+        $env:HTTPS_PROXY = $system.AbsoluteUri
+    }
 }
 
 if ($Mode -and ($Mode -notmatch '^[A-Za-z0-9_-]+$' -or -not (Test-Path -LiteralPath (Join-Path $config "modes\$Mode")))) {

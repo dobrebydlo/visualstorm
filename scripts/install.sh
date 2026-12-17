@@ -23,7 +23,7 @@ The options are remembered, so an update needs none. An option given again repla
   --ghe-url   address of your company on GHE.com, such as https://octocorp.ghe.com;
               only for Copilot accounts that live there, accounts on github.com do not need it
   --proxy     proxy for VS Code and for the downloads of this script, such as http://127.0.0.1:3128
-  --wsl-proxy Windows only: proxy inside WSL, if its address differs from --proxy
+  --wsl-proxy Windows only: proxy inside WSL; taken from https_proxy if not given
   --optional  also install the extensions marked optional
   --dry-run   show the actions without changing anything
   --export    copy the current VS Code settings to export to compare them with the repository
@@ -87,6 +87,71 @@ has_ai() { case ",$ai," in *",$1,"*) return 0 ;; *) return 1 ;; esac; }
 for name in $(printf '%s' "$ai" | tr ',' ' '); do
     case "$name" in copilot | claude | local | none) ;; *) die "unknown AI assistant: $name" ;; esac
 done
+# The Windows PATH may be hidden in WSL, so fall back to the full path.
+find_powershell() {
+    command -v powershell.exe || printf '%s' /mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+}
+
+case "$os" in
+    mac) user_dir="$HOME/Library/Application Support/Code/User" ;;
+    *) user_dir="${XDG_CONFIG_HOME:-$HOME/.config}/Code/User" ;;
+esac
+
+# Prints the value of a string setting from the text of settings.json.
+setting() { sed -nE "s/.*\"$1\"[[:space:]]*:[[:space:]]*\[?[[:space:]]*\"([^\"]*)\"[[:space:]]*[],}].*/\1/p" <<<"$2"; }
+
+# The company's addresses are carried over from the current VS Code settings, which are about to be replaced.
+# Given and remembered options are more important. With --forget nothing is carried over.
+if [ "$use_saved" = 1 ] && [ "$export_mode" = 0 ] && { [ -z "$proxy" ] || [ -z "$ghe_url" ]; }; then
+    current="$user_dir/settings.json"
+    if [ "$os" = wsl ]; then
+        # shellcheck disable=SC2016 # the variable is for PowerShell
+        appdata="$(cd /mnt/c && "$(find_powershell)" -NoProfile -Command '[Console]::Write($env:APPDATA)' </dev/null || true)"
+        current=""
+        [ -z "$appdata" ] || current="$(wslpath -u "$appdata")/Code/User/settings.json"
+    fi
+    if [ -n "$current" ] && [ -f "$current" ]; then
+        # One line without commented-out settings. The closing brace lets the last setting match.
+        text="$(sed -E '/^[[:space:]]*\/\//d' "$current" | tr '\r\n' '  ') }"
+        if [ -z "$proxy" ]; then
+            old="$(setting 'http\.proxy' "$text")"
+            if [ -n "$old" ] && grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$' <<<"$old"; then
+                proxy="$old"
+                say "proxy taken from the current settings: $proxy"
+            elif [ -n "$old" ]; then
+                say "http.proxy was not carried over: it contains a password or has an unsupported format"
+            fi
+        fi
+        if [ -z "$ghe_url" ] && has_ai copilot; then
+            old="$(setting 'github-enterprise\.uris' "$text")"
+            [ -n "$old" ] || old="$(setting 'github-enterprise\.uri' "$text")"
+            old="${old%/}"
+            if [ -z "$old" ]; then
+                : # not configured
+            elif [ "$(setting authProvider "$text")" = github-enterprise ] && grep -Eq '^https://[A-Za-z0-9.-]+$' <<<"$old"; then
+                ghe_url="$old"
+                say "GitHub Enterprise address taken from the current settings: $ghe_url"
+            else
+                say "github-enterprise.uri was not carried over: Copilot does not use it, or the format is unsupported"
+            fi
+        fi
+    fi
+fi
+
+# VS Code in Windows uses the system proxy by itself, extensions in WSL do not.
+# If this terminal goes through a proxy, they should too.
+if [ "$use_saved" = 1 ] && [ "$os" = wsl ] && [ "$export_mode" = 0 ] && [ -z "$wsl_proxy" ]; then
+    old="${https_proxy:-${HTTPS_PROXY:-${http_proxy:-}}}"
+    if [ -z "$old" ] || [ "${old%/}" = "${proxy%/}" ]; then
+        : # no proxy, or --proxy covers both sides
+    elif grep -Eq '^https?://[A-Za-z0-9.-]+(:[0-9]+)?/?$' <<<"$old"; then
+        wsl_proxy="$old"
+        say "proxy for WSL taken from https_proxy: $wsl_proxy"
+    else
+        say "https_proxy was not used: it contains a password or has an unsupported format"
+    fi
+fi
+
 if has_ai copilot && has_ai local; then
     die "copilot and local cannot be combined: both use Ctrl+I and suggest code as you type"
 fi
@@ -131,9 +196,7 @@ code=$code_bin"
 fi
 
 if [ "$os" = wsl ] && [ "$wsl_part" = 0 ]; then
-    # The Windows PATH may be hidden in WSL, so fall back to the full path.
-    powershell="$(command -v powershell.exe || true)"
-    [ -n "$powershell" ] || powershell=/mnt/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe
+    powershell="$(find_powershell)"
     [ -x "$powershell" ] || die "powershell.exe was not found, run install.ps1 in Windows"
     set -- -Ai "$ai"
     [ -z "$mode" ] || set -- "$@" -Mode "$mode"
@@ -229,11 +292,6 @@ render_settings() {
         END { if (!found) exit 1 }
     ' || die "chat.disableAIFeatures was not found in settings.json"
 }
-
-case "$os" in
-    mac) user_dir="$HOME/Library/Application Support/Code/User" ;;
-    *) user_dir="${XDG_CONFIG_HOME:-$HOME/.config}/Code/User" ;;
-esac
 
 if [ "$export_mode" = 1 ]; then
     run mkdir -p "$here/../export"

@@ -10,7 +10,7 @@ One command installs an IntelliJ keymap, a JetBrains-like theme, extensions for 
 
 ## Install
 
-**The installer replaces your VS Code `settings.json` and `keybindings.json`.** The previous files stay next to the new ones as `.bak-<date>`.
+**The installer replaces your VS Code `settings.json` and `keybindings.json`.** The previous files stay next to the new ones as `.bak-<date>`. The GitHub Enterprise address used by Copilot is carried over, the [proxy](docs/proxy.md) is detected.
 
 1. Windows only: you need WSL 2 with Ubuntu. Run everything below in the Ubuntu terminal. Linux and macOS: install [VS Code](https://code.visualstudio.com/download) 1.138 or newer first.
 2. Download the repository:
@@ -42,7 +42,7 @@ On Windows the script also installs or updates VS Code itself. If Windows asks f
 | `--ai LIST` | AI assistants: `copilot` (default), `claude`, `local`, `none`. See [ai.md](docs/ai.md) |
 | `--mode NAME` | Personal preferences on top of the common profile, see [Modes](#modes) |
 | `--ghe-url URL` | Your company's address on GHE.com, if your Copilot account lives there |
-| `--proxy URL`, `--wsl-proxy URL` | Corporate proxy, see [proxy.md](docs/proxy.md) |
+| `--proxy URL`, `--wsl-proxy URL` | Corporate proxy, if it was not detected, see [proxy.md](docs/proxy.md) |
 | `--forget` | Ignore the options remembered from the last installation |
 | `--optional` | Also Docker, GitLab, YAML, dotenv, Vue and Terraform support. Full list: [extensions.txt](config/extensions.txt) |
 

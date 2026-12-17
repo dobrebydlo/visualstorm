@@ -16,27 +16,33 @@ flowchart LR
 
 ## Install
 
-3128 is the default port of both programs. Check yours: `px.ini` in Windows, the `Listen` line in `/etc/cntlm.conf` in Ubuntu.
+Usually no options are needed:
 
-**The ports are the same:**
+- **Windows:** VS Code and the installer use the proxy from the Windows settings.
+- **WSL:** the installer takes the address from `https_proxy` of the terminal it runs in. Check it with `echo $https_proxy`.
+- **`http.proxy` already set in VS Code** is kept.
+
+The installer prints the addresses it has found and remembers them for updates. An address with a password is not used: Px and Cntlm make it unnecessary.
+
+If `https_proxy` is empty in Ubuntu, pass the address of Cntlm. 3128 is its default port, yours is in the `Listen` line of `/etc/cntlm.conf`:
 
 ```bash
-scripts/install.sh --proxy http://127.0.0.1:3128
+scripts/install.sh --wsl-proxy http://127.0.0.1:3128
 ```
 
-**The ports differ:**
+If Windows itself has no proxy in its settings, also pass the address of Px, its port is in `px.ini`:
 
 ```bash
-scripts/install.sh --proxy http://127.0.0.1:3128 --wsl-proxy http://127.0.0.1:3129
+scripts/install.sh --proxy http://127.0.0.1:3128 --wsl-proxy http://127.0.0.1:3128
 ```
 
-The installer remembers the addresses for updates. They stay on your computer and do not get into the repository.
+The addresses stay on your computer and do not get into the repository.
 
-To stop using the proxy, run the installer with `--forget` and your other options. If you used `--wsl-proxy`, also delete `~/.vscode-server/data/Machine/settings.json`.
+To stop using the proxy, run the installer with `--forget` and your other options, and delete `~/.vscode-server/data/Machine/settings.json`.
 
 ## Why two addresses
 
-By default extensions in WSL take the proxy address from the Windows settings but connect from inside WSL. There `127.0.0.1` is Ubuntu, not Windows. With equal ports the same address leads to Px in Windows and to Cntlm in WSL, and everything works. With different ports the connection fails, so `--wsl-proxy` writes a separate address to `~/.vscode-server/data/Machine/settings.json`.
+By default extensions in WSL take the proxy address from the Windows settings but connect from inside WSL. There `127.0.0.1` is Ubuntu, not Windows. So `--wsl-proxy` writes a separate address to `~/.vscode-server/data/Machine/settings.json`. With only `--proxy`, the same address is used on both sides, which works if Px and Cntlm listen on the same port.
 
 Use `127.0.0.1`, not `localhost`: with WSL 2 the name may lead to the other proxy.
 
