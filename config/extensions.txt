@@ -26,6 +26,7 @@ workspace dbaeumer.vscode-eslint
 workspace EditorConfig.EditorConfig
 workspace lkqm.gitblame-annotations
 workspace holazz.vsc-reveal
+workspace flyfly6.terminal-in-status-bar
 
 # AI. GitHub Copilot is built into VS Code and needs no extension.
 claude    anthropic.claude-code

@@ -86,6 +86,10 @@
   "twinny.warmUpModel": false,
 
   // --- Terminal ---
+  // The Terminal button at the bottom left, right under the terminal itself, as in PhpStorm.
+  "terminal-in-status-bar.statusBarAlignment": "left",
+  "terminal-in-status-bar.statusBarPriority": 100000,
+  "terminal-in-status-bar.statusBarLabel": true,
   // In the terminal, Ctrl+E goes to the shell (end of line) instead of opening the file list.
   "terminal.integrated.commandsToSkipShell": ["-workbench.action.quickOpen"],
   "terminal.integrated.scrollback": 10000,

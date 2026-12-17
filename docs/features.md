@@ -8,7 +8,7 @@
 | 4 | `Alt+Enter` | Import, shorten names, generate and extract code, see below | most actions |
 | 5 | Select Opened File | Button above the tree, `Alt+F1` or `Ctrl+Alt+U` | full |
 | 6 | Database client | Separate application, DBeaver | outside VS Code |
-| 7 | Terminal | Built in, `Alt+F12`. The workspace adds a profile for each container | full |
+| 7 | Terminal | Built in. The **Terminal** button at the bottom left or `Alt+F12`. The workspace adds a profile for each container | full |
 | 8 | Markdown | Built-in preview, including Mermaid. `Ctrl+Shift+V` | full |
 | 9 | Completion and AI | PHPantom, Laravel and [GitHub Copilot](ai.md). Claude Code and local models are optional | full |
 | 10 | Laravel Idea | Official Laravel extension: routes, config, translations, Eloquent, validation, Blade, artisan | partial, fewer code generators |

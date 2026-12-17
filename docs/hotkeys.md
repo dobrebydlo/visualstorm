@@ -48,7 +48,7 @@ The base is the IntelliJ IDEA Keybindings extension. On top of it are a few diff
 | --- | --- | --- |
 | Project tree | `Alt+1` | `Cmd+1` |
 | Git | `Alt+9` | `Cmd+9` |
-| Terminal | `Alt+F12` | `Option+F12` |
+| Terminal, also the button at the bottom left | `Alt+F12` | `Option+F12` |
 | Author and date for the whole file | `Alt+Shift+B` | `Option+Shift+B` |
 | Revert the selected change | `Ctrl+Alt+Z` | `Cmd+Option+Z` |
 | Settings | `Ctrl+Alt+S` | `Cmd+,` |
