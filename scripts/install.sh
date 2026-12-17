@@ -4,7 +4,8 @@
 # install.ps1 then calls this script back with --wsl-part to install the extensions that run next to the code.
 set -euo pipefail
 
-MIN_VERSION="1.138.0" # required by the IntelliJ IDEA Keybindings extension
+# For this version and newer every extension has a suitable release, VS Code picks it by itself.
+MIN_VERSION="1.89.0"
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 config="$here/../config"
@@ -342,8 +343,8 @@ print_manual_steps() {
 
 Do this in Windows:
 
-1. Install or update VS Code, version $MIN_VERSION or newer is required:
-   https://code.visualstudio.com/download
+1. Check the version of VS Code: Help > About. $MIN_VERSION or newer is required.
+   Otherwise ask your administrator or see https://code.visualstudio.com/download
 2. Open VS Code, press Ctrl+Shift+X and install these extensions, searching by name:
 TXT
     for id in $(extensions "windows ui"); do printf '     %s\n' "$id"; done

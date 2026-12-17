@@ -14,7 +14,7 @@ The installer remembers the choice. Run it again with another `--ai` to change i
 
 ## GitHub Copilot Business and Enterprise
 
-1. Install the profile with the default options.
+1. Install the profile with the default options. If your VS Code is so old that it has no Copilot inside, also install the **GitHub Copilot Chat** extension.
 2. Click the account icon at the bottom left, or the Copilot icon in the title bar, and sign in with the **GitHub account your company gave the Copilot license to**. If you also have a personal account, check which one is used.
 3. Open any file and start typing. A grey suggestion should appear, `Tab` accepts it.
 

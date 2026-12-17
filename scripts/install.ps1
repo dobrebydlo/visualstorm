@@ -3,7 +3,7 @@
 .SYNOPSIS
     Installs the PhpStorm-like VS Code profile on Windows and the extensions inside WSL.
 .DESCRIPTION
-    1. Updates VS Code if it is missing or older than required.
+    1. Uses the installed VS Code. Installs it for the current user only if it is missing or too old.
     2. Backs up settings.json and keybindings.json next to the originals and installs the new ones.
     3. Installs extensions: appearance in Windows, the rest in WSL through install.sh.
     4. Adds the "VS Code (WSL)" shortcut to the Start menu.
@@ -48,7 +48,8 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$MinVersion = [version]'1.138.0' # required by the IntelliJ IDEA Keybindings extension
+# For this version and newer every extension has a suitable release, VS Code picks it by itself.
+$MinVersion = [version]'1.89.0'
 
 if (-not $Repo) { $Repo = Split-Path $PSScriptRoot -Parent }
 $config = Join-Path $Repo 'config'
@@ -130,34 +131,35 @@ function Set-DownloadProxy {
     throw 'No working proxy was found. Start Px and pass its address: install.sh --proxy http://127.0.0.1:PORT (the port is in px.ini)'
 }
 
-# Returns an installation with a working code.cmd: leftovers of old installations do not have one.
+# Returns the newest installation with a working code.cmd: leftovers of old installations do not have one.
 function Find-Code {
     $roots = @(
         (Join-Path $env:ProgramFiles 'Microsoft VS Code'),
         (Join-Path $env:LOCALAPPDATA 'Programs\Microsoft VS Code')
     )
-    foreach ($root in $roots) {
+    $found = foreach ($root in $roots) {
         $cmd = Join-Path $root 'bin\code.cmd'
         $exe = Join-Path $root 'Code.exe'
         if ((Test-Path -LiteralPath $cmd) -and (Test-Path -LiteralPath $exe)) {
-            return [pscustomobject]@{
+            [pscustomobject]@{
                 Cmd     = $cmd
                 Exe     = $exe
-                System  = $root.StartsWith($env:ProgramFiles)
                 Version = [version](Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
             }
         }
     }
+    $found | Sort-Object Version -Descending | Select-Object -First 1
 }
 
 # Downloads the official installer, checks its hash and signature, and runs it.
-function Install-Code([bool]$System) {
+# This is the edition for one user: it needs no administrator rights and does not touch the one for all users.
+function Install-Code {
     if (Get-Process -Name Code -ErrorAction SilentlyContinue) {
         throw 'VS Code is running. Save your work, close it and run the script again.'
     }
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
     $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'x64' }
-    $platform = if ($System) { "win32-$arch" } else { "win32-$arch-user" }
+    $platform = "win32-$arch-user"
     $release = Invoke-RestMethod "https://update.code.visualstudio.com/api/update/$platform/stable/latest"
     $installer = Join-Path $env:TEMP "vscode-$($release.productVersion)-$platform.exe"
 
@@ -179,8 +181,11 @@ function Install-Code([bool]$System) {
         Wait         = $true
         PassThru     = $true
     }
-    if ($System) { $start.Verb = 'RunAs' } # Windows will ask for administrator rights
-    $process = Start-Process @start
+    try {
+        $process = Start-Process @start
+    } catch {
+        throw "Windows did not allow the VS Code installer to run: $($_.Exception.Message) Ask your administrator to install VS Code $MinVersion or newer."
+    }
     if ($process.ExitCode -ne 0) { throw "The installer exited with code $($process.ExitCode)" }
     Remove-Item -LiteralPath $installer
 }
@@ -304,13 +309,12 @@ $code = Find-Code
 if (-not $code -or $code.Version -lt $MinVersion) {
     $current = if ($code) { "$($code.Version) is installed" } else { 'it is not installed' }
     Say "VS Code $MinVersion or newer is required, $current"
-    $system = if ($code) { $code.System } else { $false }
-    Step 'Downloading and installing the latest VS Code' { Install-Code $system }
+    Step 'Downloading and installing the latest VS Code for the current user' { Install-Code }
     if (-not $DryRun) { $code = Find-Code }
     if (-not $code -and -not $DryRun) { throw 'VS Code was not found after installation' }
 }
 $codeCmd = if ($code) { $code.Cmd } else { 'code.cmd' }
-Say "VS Code: $codeCmd"
+Say "VS Code: $codeCmd$(if ($code) { ", version $($code.Version)" })"
 
 # 2. Settings
 Install-Text (Get-Settings) (Join-Path $userDir 'settings.json')

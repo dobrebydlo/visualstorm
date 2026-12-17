@@ -12,7 +12,7 @@ One command installs an IntelliJ keymap, a JetBrains-like theme, extensions for 
 
 **The installer replaces your VS Code `settings.json` and `keybindings.json`.** The previous files stay next to the new ones as `.bak-<date>`. The GitHub Enterprise address used by Copilot is carried over, the [proxy](docs/proxy.md) is detected.
 
-1. Windows only: you need WSL 2 with Ubuntu. Run everything below in the Ubuntu terminal. Linux and macOS: install [VS Code](https://code.visualstudio.com/download) 1.138 or newer first.
+1. Windows only: you need WSL 2 with Ubuntu. Run everything below in the Ubuntu terminal. Linux and macOS: install [VS Code](https://code.visualstudio.com/download) 1.89 or newer first.
 2. Download the repository:
 
    ```bash
@@ -35,7 +35,7 @@ One command installs an IntelliJ keymap, a JetBrains-like theme, extensions for 
    scripts/install.sh
    ```
 
-On Windows the script also installs or updates VS Code itself. If your company forbids unsigned PowerShell scripts, it installs the WSL part and prints what to do in Windows by hand. If Windows asks for administrator rights, that is the VS Code installer.
+On Windows the script uses the VS Code you already have, if it is 1.89 or newer, and does not update it. Otherwise it installs the edition for the current user, which needs no administrator rights. If your company forbids unsigned PowerShell scripts, it installs the WSL part and prints what to do in Windows by hand.
 
 | Option | Meaning |
 | --- | --- |
